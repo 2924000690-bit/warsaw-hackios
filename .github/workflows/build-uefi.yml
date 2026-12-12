@@ -1,0 +1,99 @@
+name: build-uefi
+
+# M1 lightup for REDMI K100 (warsaw, SM8750): mu-silicium UEFI + xnuloader + loader-shell img.
+# Flow per athens-port/docs/BUILD-NOTES.md §5 (local working dir kept its old name).
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'patches/**'
+      - 'panel/**'
+      - 'scripts/**'
+      - '.github/workflows/build-uefi.yml'
+
+env:
+  CI_BUILD: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install device-tree tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y device-tree-compiler u-boot-tools
+
+      - name: Clone upstream sources
+        run: |
+          git clone --depth 1 -b k90-port https://github.com/iola1999/hackios-mu-silicium.git ms
+          git clone --depth 1 -b k90-port https://github.com/iola1999/hackios-xnu-kernel.git xk
+
+      - name: Apply warsaw patches
+        run: bash scripts/apply-patches.sh ms
+
+      - name: Merge warsaw DTB (annibale base + warsaw dtbo, experimental)
+        run: |
+          test -f ms/Platforms/Xiaomi/annibalePkg/FdtBlob/sm8750-xiaomi-annibale.dtb
+          fdtoverlay -i ms/Platforms/Xiaomi/annibalePkg/FdtBlob/sm8750-xiaomi-annibale.dtb \
+                     -o ms/Resources/DTBs/warsaw.dtb panel/warsaw_dtbo_0.dtb
+          cp ms/Resources/DTBs/warsaw.dtb ms/Platforms/Xiaomi/warsawPkg/FdtBlob/sm8750-xiaomi-warsaw.dtb
+          ls -l ms/Resources/DTBs/warsaw.dtb ms/Platforms/Xiaomi/warsawPkg/FdtBlob/sm8750-xiaomi-warsaw.dtb
+
+      # setup_env.sh exports CLANGPDB_AARCH64_PREFIX for the build; env does not
+      # survive across steps, so env setup + submodule pull + compile stay in ONE step.
+      - name: Build UEFI for warsaw (env + submodules + compile)
+        run: |
+          cd ms
+          bash setup_env.sh -p apt
+          python3 Platforms/Xiaomi/warsawPkg/DeviceBuild.py --setup -t RELEASE
+          python3 Platforms/Xiaomi/warsawPkg/DeviceBuild.py --update -t RELEASE
+          # The Binaries submodule ships the dodge (OnePlus 13R, same SM8750) prebuilt
+          # drivers only; annibalePkg references them as Binaries/annibale (repo README).
+          ln -sfn dodge Binaries/annibale
+          python3 build_uefi.py -d warsaw -r RELEASE -c
+
+      - name: Build the XNU loader (loader-phone.efi)
+        run: |
+          cd xk/xnuloader
+          LOADER_VERSION=warsaw-m1 EXTRA_CFLAGS=-DDIRECT_PHONE_PLAT ./build.sh
+
+      # warsaw cmdline = upstream mkstandalone.py DEFAULT_CMDLINE with only the
+      # framebuffer triple retargeted: fbwidth=1280 fbheight=2772 fbpitch=5120.
+      - name: Pack the XNUP payload
+        env:
+          WARSAW_CMDLINE: >-
+            debug=0x10e rootdev=md0 root_apfs=ufs_darwin launchd_unsecure_cache=1 cpus=4 bootcpu=7
+            small_cores_after=0 adreno8=23 adreno8_pause=0 adreno8_fine=0 adreno8_watch=0
+            adreno8_keep=1 adreno8_return=0 adreno8_speed=14 adreno8_secure_preflight=4
+            touchscreen=2 buttons=1 battery=1 gpu_log=0 metal=1 cpufreq=1 fb_threads=2
+            touch_lat=0 gpu_coherent=1 fb_flip=2 fb_beat=0 fb_hz=120 fb_ca_hz=120 fb_idle_probe=3 dl_max=1
+            touch_poll_us=4000 pcie=10 pcie_power=1 pcie_sleep_clock=board pcie_bdf=bd_p11.elf
+            pcie_smps_hpm=1 pcie_bt_en=1 pcie_aop_pdc=1 pcie_rddm=1 wifi=1 wifi_mlo=1
+            wifi_station=1 ufs=2 ufs_native=1 ufs_write=1
+            bt=4 cam=5 torch=1 fbwidth=1280 fbheight=2772 fbpitch=5120
+            modem=3 bb=1 modem_no_wds=1 modem_nas_usage=2
+        run: |
+          cd xk/xnuloader
+          python3 mkpayload.py -o ../payload.bin loader.efi=loader-phone.efi \
+            --identity v57 --memsize 340000000 --cmdline "$WARSAW_CMDLINE"
+
+      # mkxnuimg rebuilds BootShim (REQUIRES_KERNEL_HEADER=1, -DPAYLOAD_BASE/-DPAYLOAD_CAP),
+      # verifies the FD is exactly FD_SIZE, then packs gzip(shim+FD+payload)+DTB as boot v1.
+      - name: Assemble loader-shell-warsaw.img
+        run: |
+          cd xk
+          ln -sfn ../ms Mu-Silicium
+          UEFI_TARGET=warsaw FD_BASE=0xA7100000 FD_SIZE=0x300000 \
+            PAYLOAD_BASE=0xF0000000 PAYLOAD_CAP=0x03700000 \
+            python3 mkxnuimg.py -p payload.bin -o loader-shell-warsaw.img
+
+      - name: Upload the image
+        uses: actions/upload-artifact@v4
+        with:
+          name: loader-shell-warsaw
+          path: xk/loader-shell-warsaw.img
+          compression-level: 9
