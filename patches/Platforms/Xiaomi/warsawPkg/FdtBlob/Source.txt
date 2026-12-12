@@ -1,0 +1,5 @@
+Merged device tree for REDMI K100 (warsaw, SM8750):
+annibale base DT (Sun SoC variant, upstream annibalePkg) overlaid with the
+warsaw dtbo_a overlay (warsaw_dtbo_0.dtb) via fdtoverlay — experimental merge
+for the M1 lightup until the real warsaw vendor_boot base DT is captured.
+The DTB itself (sm8750-xiaomi-warsaw.dtb) is generated in CI, not stored here.
