@@ -4,6 +4,11 @@ name: build-uefi
 # Flow per athens-port/docs/BUILD-NOTES.md §5 (local working dir kept its old name).
 on:
   workflow_dispatch:
+    inputs:
+      kernel_run_id:
+        description: 'build-kernel-macos 的 run id（留空 = 只出 M1 菜单镜像）'
+        required: false
+        default: ''
   push:
     branches: [main]
     paths:
@@ -16,12 +21,35 @@ on:
 env:
   CI_BUILD: true
 
+# actions: read 是给 download-artifact 跨 run 取内核用的
+permissions:
+  contents: read
+  actions: read
+
 jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
+
+      # M2：从 build-kernel-macos 的某次运行取内核（macOS 编出的 mach.development.bcm2837）。
+      # 留空则不下载，payload 不带 kernel= 条目，行为与 M1 完全一致。
+      - name: Download the kernel from build-kernel-macos
+        if: github.event_name == 'workflow_dispatch' && inputs.kernel_run_id != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: xnu-12377-kernel
+          run-id: ${{ inputs.kernel_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: kernel
+
+      - name: Check the downloaded kernel
+        if: github.event_name == 'workflow_dispatch' && inputs.kernel_run_id != ''
+        run: |
+          file kernel/mach.development.bcm2837
+          sha256sum kernel/mach.development.bcm2837
+          strings -a kernel/mach.development.bcm2837 | grep -m1 'Darwin Kernel Version'
 
       - name: Install device-tree tools
         run: |
@@ -67,8 +95,9 @@ jobs:
           cd xk/xnuloader
           LOADER_VERSION=warsaw-m1 EXTRA_CFLAGS=-DDIRECT_PHONE_PLAT ./build.sh
 
-      # warsaw cmdline = upstream mkstandalone.py DEFAULT_CMDLINE with only the
-      # framebuffer triple retargeted: fbwidth=1280 fbheight=2772 fbpitch=5120.
+      # warsaw cmdline = upstream mkstandalone.py DEFAULT_CMDLINE, retargeted:
+      # fbwidth=1280 fbheight=2772 fbpitch=5120, pcie_bdf=bd_p12x.elf (warsaw's own BDF;
+      # K90 used bd_p11.elf). Both are warsaw values, the triple only matters from M2 on.
       - name: Pack the XNUP payload
         env:
           WARSAW_CMDLINE: >-
@@ -77,14 +106,23 @@ jobs:
             adreno8_keep=1 adreno8_return=0 adreno8_speed=14 adreno8_secure_preflight=4
             touchscreen=2 buttons=1 battery=1 gpu_log=0 metal=1 cpufreq=1 fb_threads=2
             touch_lat=0 gpu_coherent=1 fb_flip=2 fb_beat=0 fb_hz=120 fb_ca_hz=120 fb_idle_probe=3 dl_max=1
-            touch_poll_us=4000 pcie=10 pcie_power=1 pcie_sleep_clock=board pcie_bdf=bd_p11.elf
+            touch_poll_us=4000 pcie=10 pcie_power=1 pcie_sleep_clock=board pcie_bdf=bd_p12x.elf
             pcie_smps_hpm=1 pcie_bt_en=1 pcie_aop_pdc=1 pcie_rddm=1 wifi=1 wifi_mlo=1
             wifi_station=1 ufs=2 ufs_native=1 ufs_write=1
             bt=4 cam=5 torch=1 fbwidth=1280 fbheight=2772 fbpitch=5120
             modem=3 bb=1 modem_no_wds=1 modem_nas_usage=2
         run: |
           cd xk/xnuloader
-          python3 mkpayload.py -o ../payload.bin loader.efi=loader-phone.efi \
+          # 有内核产物就带 kernel= 条目（21.4MB，远在 PAYLOAD_CAP 55MB 之内）；
+          # 没有就出 M1 的菜单镜像。
+          KERNEL_ITEM=""
+          if [ -f ../../kernel/mach.development.bcm2837 ]; then
+            KERNEL_ITEM="kernel=../../kernel/mach.development.bcm2837"
+            sha256sum ../../kernel/mach.development.bcm2837
+          else
+            echo "no kernel artifact: menu-only payload (M1 behaviour)"
+          fi
+          python3 mkpayload.py -o ../payload.bin loader.efi=loader-phone.efi $KERNEL_ITEM \
             --identity v57 --memsize 340000000 --cmdline "$WARSAW_CMDLINE"
 
       # mkxnuimg rebuilds BootShim (REQUIRES_KERNEL_HEADER=1, -DPAYLOAD_BASE/-DPAYLOAD_CAP),
