@@ -27,9 +27,11 @@ tree in [`patches/`](patches/) on top:
 
 ## Files
 
-- `patches/` — cp-overwrite patch tree (mu-silicium repo-relative paths), see `patches-manifest.txt` (sha256+size of every file)
+- `patches/` — cp-overwrite patch tree for mu-silicium (repo-relative paths), see `patches-manifest.txt` (sha256 of every file)
+- `patches-xk/xnuloader/loader_06a_screen_ui.inc` — display-string patch for the loader (REDMI K100 / warsaw instead of the annibale template strings)
 - `panel/warsaw-p12x.xml` — generated Mu-Silicium panel XML for the warsaw P12X DSC cmd panel
-- `panel/warsaw_dtbo_0.dtb` — device-tree overlay extracted from the warsaw phone (used with `fdtoverlay` for an experimental DTB merge; the real vendor_boot base DT is still pending)
+- `panel/warsaw_dtbo_0.dtb` — device-tree overlay extracted from the warsaw phone's dtbo_a partition
+- `panel/warsaw_base.dtb` — base device tree extracted from the warsaw vendor_boot image (`Sun Alt. Thermal Profile v2` variant, dtb_0, msm-id 0x0100026A/0x00020000; calibrated on-device via the hw-fence/speed-bin fingerprints, fdtoverlay input)
 - `scripts/` — `apply-patches.sh`, `gen-panel-xml.mjs`
 - `.github/workflows/build-uefi.yml` — the whole build: clone upstream → apply patches → merge DTB → UEFI → loader → payload → `loader-shell-warsaw.img` artifact
 

@@ -2,7 +2,7 @@
 # apply with: cp -r patches/. <mu-silicium-checkout>/
 # strict "sha256sum -c" format: <64-hex>  <repo-relative path>
 7b52fc099f71760451f9205568cec95df57312b15d2e0eaa3e8f9b4aaeedb2a6  Platforms/Xiaomi/warsawPkg/DeviceBuild.py
-009a4717973936c808390083d23a10258907298d3d2474dab5a07e972389db12  Platforms/Xiaomi/warsawPkg/FdtBlob/Source.txt
+c641f647dff4b92c1ba8ac22c44b881d25a38c70f7776c758aad70277cad3cee  Platforms/Xiaomi/warsawPkg/FdtBlob/Source.txt
 7c18ac939c80dbdb4782760cd56147b4ea93ea89d72388118309d607db6a2997  Platforms/Xiaomi/warsawPkg/Include/APRIORI.inc
 f8a80d1ef63ed0a230baf03b5c15c10c99a836c63cef5470ce7bc3e4c31ea35b  Platforms/Xiaomi/warsawPkg/Include/DXE.inc
 a1b8f4f92dd03c034cf5bca0f0955235aff933a84e9e2bf5bb7f023572d7c18f  Platforms/Xiaomi/warsawPkg/Include/RAW.inc
