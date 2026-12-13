@@ -1,0 +1,129 @@
+name: build-kernel-macos
+
+# REDMI K100（warsaw, SM8750）的 XNU 12377 内核。
+# 内核构建与设备无关（MACHINE=BCM2837 写死），所以先用 k90-port 原样源码编出二进制，
+# 设备差异留到运行时（DTB + cmdline）。链路与依赖见 athens-port/docs/BUILD-NOTES.md §8。
+# 只留手动触发：一轮构建数十分钟，避免误触发。
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 同一时间只跑一个内核构建（缓存不互相踩）
+concurrency:
+  group: build-kernel-macos
+  cancel-in-progress: false
+
+env:
+  HOMEBREW_NO_AUTO_UPDATE: 1
+  XNU_SRC: xk/xnu-src/xnu-12377.121.6
+  KERNEL: xk/xnu-src/xnu-12377.121.6/BUILD/obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837
+
+jobs:
+  build:
+    # macos-26 的镜像带 Xcode 26.5（iOS/macOS 26.5 SDK），与 xnu-12377.121.6 同版本；
+    # macos-15-arm64 最高只有 Xcode 26.3，不够。
+    runs-on: macos-26
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode 26.5
+        run: |
+          ls -d /Applications/Xcode*.app
+          sudo xcode-select -s /Applications/Xcode_26.5.app
+          xcodebuild -version
+          # deps-macos.sh --stage1 用这个 SDK 搭 xnu-deps/26/sdk
+          xcrun --sdk iphoneos --show-sdk-path
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Install GNU make and unifdef
+        run: |
+          brew install make unifdef
+          # build-macos.sh 默认 ${MAKE:-gmake}；把 Homebrew 的 gnubin（make/gmake 4.x）放进 PATH
+          echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
+          "$(brew --prefix make)/libexec/gnubin/gmake" --version | head -1
+          unifdef -V 2>&1 | head -1 || true
+
+      - name: Report disk space
+        run: df -h /
+
+      - name: Clone the kernel repository (k90-port)
+        run: |
+          git clone --depth 1 -b k90-port https://github.com/iola1999/hackios-xnu-kernel.git xk
+          # 缓存键的一部分：上游分支换了内容，缓存的树就不能复用
+          echo "UPSTREAM_SHA=$(git -C xk rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      # 缓存整棵 xnu-src（补丁后的源码 + BUILD 对象），键=上游 commit。
+      # 命中时连 apply.sh 都跳过；mtime 一起存住，make 才能做增量。
+      - name: Restore the source + object cache
+        id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: xk/xnu-src
+          key: xnu-src-${{ env.UPSTREAM_SHA }}
+
+      # 防呆：缓存里的树不是这个上游 commit 的（键变了却仍取到旧缓存）就丢掉重拉。
+      - name: Fetch XNU 12377 and apply the patches
+        run: |
+          cd xk
+          cached=$(cat xnu-src/.upstream-sha 2>/dev/null || true)
+          if [ -d xnu-src/xnu-12377.121.6 ]; then
+            if [ "$cached" = "$UPSTREAM_SHA" ]; then
+              echo "cache hit: reusing the patched tree of $UPSTREAM_SHA ($(du -sh xnu-src | cut -f1))"
+            else
+              echo "cached tree is ${cached:-unknown}, not $UPSTREAM_SHA: rebuilding it"
+              rm -rf xnu-src
+            fi
+          fi
+          if [ ! -d xnu-src/xnu-12377.121.6 ]; then
+            ./xnu26/apply.sh
+            # apply.sh 目录已存在即退出 1，这一格只有新树才会走到
+            echo "$UPSTREAM_SHA" > xnu-src/.upstream-sha
+          fi
+          test -f xnu-src/xnu-12377.121.6/makedefs/MakeInc.def
+
+      # 依赖：Xcode 的 iPhoneOS SDK 软链 + usr/local 覆盖层（TrustCache / CoreEntitlements /
+      # CodeSignature 私头、firehose 头、availability.pl）
+      - name: Fetch the build dependencies (SDK, headers, sources)
+        run: cd xk && ./xnu26/deps-macos.sh --stage1
+
+      # 必须先导头：下一步的两个 .a 用 BUILD/obj/EXPORT_HDRS 和 Kernel.framework 私头编译
+      - name: Export the kernel headers
+        run: cd xk && NO_WIFI=1 ./xnu26/build-macos.sh exporthdrs installhdrs
+
+      - name: Build libfirehose_kernel.a and libpthread_kext.a
+        run: cd xk && ./xnu26/deps-macos.sh --stage2
+
+      # ath12k 是弱链接（annibale_lx.c 的 lx_* 有 weak 兜底），NO_WIFI=1 编出的内核
+      # 链接完整，只是没有 WiFi；WiFi 等内核跑起来后再加。
+      - name: Build the kernel
+        run: cd xk && NO_WIFI=1 ./xnu26/build-macos.sh
+
+      - name: Check the kernel
+        run: |
+          set -e
+          test -s "$KERNEL"
+          file "$KERNEL"
+          ls -l "$KERNEL"
+          shasum -a 256 "$KERNEL"
+          strings -a "$KERNEL" | grep -m1 'Darwin Kernel Version' || true
+          df -h /
+
+      - name: Upload the kernel
+        uses: actions/upload-artifact@v4
+        with:
+          name: xnu-12377-kernel
+          path: ${{ env.KERNEL }}
+          if-no-files-found: error
+          compression-level: 0
+
+      # 放最后：缓存只是下一次的加速，失败/超限不影响这次的结果
+      - name: Save the source + object cache
+        if: success()
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: xk/xnu-src
+          key: xnu-src-${{ env.UPSTREAM_SHA }}
