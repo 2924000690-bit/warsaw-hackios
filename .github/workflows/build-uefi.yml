@@ -58,7 +58,9 @@ jobs:
           python3 build_uefi.py -d warsaw -r RELEASE -c
 
       - name: Apply loader display patch (warsaw strings)
-        run: cp xk-patches/xnuloader/loader_06a_screen_ui.inc xk/xnuloader/loader_06a_screen_ui.inc
+        run: |
+          test -f patches-xk/xnuloader/loader_06a_screen_ui.inc
+          cp patches-xk/xnuloader/loader_06a_screen_ui.inc xk/xnuloader/loader_06a_screen_ui.inc
 
       - name: Build the XNU loader (loader-phone.efi)
         run: |
