@@ -51,6 +51,18 @@ jobs:
           sha256sum kernel/mach.development.bcm2837
           strings -a kernel/mach.development.bcm2837 | grep -m1 'Darwin Kernel Version'
 
+      # M2 需要 md0：内核 cmdline 是 rootdev=md0，没有启动卷就 panic 在 IOFindBSDRoot。
+      # 先借上游 K90 release 里 4 MiB 的 flashboot.apfs（启动卷）；warsaw 自己的启动卷
+      # 要在 userland 侧 FLASHBOOT=1 构建后替换。只取二进制、不落到本仓库。
+      - name: Fetch the boot volume (upstream K90 flashboot.apfs)
+        if: github.event_name == 'workflow_dispatch' && inputs.kernel_run_id != ''
+        run: |
+          curl -fsSL -o k90-release.tar.gz \
+            https://github.com/iola1999/hackios-redmi-k90-annibale/releases/download/v0.2.8/hackios-k90-v0.2.8.tar.gz
+          tar -xzf k90-release.tar.gz --strip-components=2 hackios-k90-v0.2.8/payload/flashboot.apfs
+          ls -l flashboot.apfs
+          echo "02eb9dc0a9ae74c05ee57727bf5965b6d9713a60dce1bd3570f080afd621da6b  flashboot.apfs" | sha256sum -c -
+
       - name: Install device-tree tools
         run: |
           sudo apt-get update -qq
@@ -113,16 +125,21 @@ jobs:
             modem=3 bb=1 modem_no_wds=1 modem_nas_usage=2
         run: |
           cd xk/xnuloader
-          # 有内核产物就带 kernel= 条目（21.4MB，远在 PAYLOAD_CAP 55MB 之内）；
-          # 没有就出 M1 的菜单镜像。
-          KERNEL_ITEM=""
+          # 内核（21.4MB）+ 启动卷（4MiB）都在 PAYLOAD_CAP 55MB 之内；
+          # 没有内核产物就退回 M1 的只出菜单镜像。
+          ARGS=(loader.efi=loader-phone.efi)
           if [ -f ../../kernel/mach.development.bcm2837 ]; then
-            KERNEL_ITEM="kernel=../../kernel/mach.development.bcm2837"
+            ARGS+=("kernel=../../kernel/mach.development.bcm2837")
             sha256sum ../../kernel/mach.development.bcm2837
           else
             echo "no kernel artifact: menu-only payload (M1 behaviour)"
           fi
-          python3 mkpayload.py -o ../payload.bin loader.efi=loader-phone.efi $KERNEL_ITEM \
+          if [ -f ../../flashboot.apfs ]; then
+            ARGS+=("rdimage=../../flashboot.apfs" \
+                   --require "rdimage=$(sha256sum ../../flashboot.apfs | cut -d' ' -f1)")
+            echo "boot volume: $(stat -c %s ../../flashboot.apfs) bytes as md0"
+          fi
+          python3 mkpayload.py -o ../payload.bin "${ARGS[@]}" \
             --identity v57 --memsize 340000000 --cmdline "$WARSAW_CMDLINE"
 
       # mkxnuimg rebuilds BootShim (REQUIRES_KERNEL_HEADER=1, -DPAYLOAD_BASE/-DPAYLOAD_CAP),
