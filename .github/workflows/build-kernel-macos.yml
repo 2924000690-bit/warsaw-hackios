@@ -46,6 +46,18 @@ jobs:
           "$(brew --prefix make)/libexec/gnubin/gmake" --version | head -1
           unifdef -V 2>&1 | head -1 || true
 
+      # 01-Makefile.patch 把 sysctl 换成了 nproc（为 Linux 兼容），macOS 没有 nproc：
+      # 缺它时 MAKEJOBS 展开成空的 --jobs=，顶层 Makefile:238 的子 make 打 usage 后退出 2
+      # （首轮失败就是这里）。给一个只包 sysctl 的 shim，不引 coreutils 以免 GNU 工具
+      # 抢在 BSD install/stat 前面。
+      - name: Provide nproc (01-Makefile.patch computes MAKEJOBS with it)
+        run: |
+          mkdir -p "$HOME/bin"
+          printf '#!/bin/sh\nexec /usr/sbin/sysctl -n hw.ncpu\n' > "$HOME/bin/nproc"
+          chmod +x "$HOME/bin/nproc"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+          "$HOME/bin/nproc"
+
       - name: Report disk space
         run: df -h /
 
@@ -119,9 +131,10 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
-      # 放最后：缓存只是下一次的加速，失败/超限不影响这次的结果
+      # 放最后：缓存只是下一次的加速，失败/超限不影响这次的结果；
+      # always()：构建中途失败也把已编好的对象存下来，下一轮直接续编
       - name: Save the source + object cache
-        if: success()
+        if: always()
         continue-on-error: true
         uses: actions/cache/save@v4
         with:
