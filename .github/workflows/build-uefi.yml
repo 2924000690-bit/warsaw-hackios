@@ -8,6 +8,7 @@ on:
     branches: [main]
     paths:
       - 'patches/**'
+      - 'patches-xk/**'
       - 'panel/**'
       - 'scripts/**'
       - '.github/workflows/build-uefi.yml'
@@ -35,10 +36,10 @@ jobs:
       - name: Apply warsaw patches
         run: bash scripts/apply-patches.sh ms
 
-      - name: Merge warsaw DTB (annibale base + warsaw dtbo, experimental)
+      - name: Merge warsaw DTB (real vendor_boot base + warsaw dtbo)
         run: |
-          test -f ms/Platforms/Xiaomi/annibalePkg/FdtBlob/sm8750-xiaomi-annibale.dtb
-          fdtoverlay -i ms/Platforms/Xiaomi/annibalePkg/FdtBlob/sm8750-xiaomi-annibale.dtb \
+          test -f panel/warsaw_base.dtb
+          fdtoverlay -i panel/warsaw_base.dtb \
                      -o ms/Resources/DTBs/warsaw.dtb panel/warsaw_dtbo_0.dtb
           cp ms/Resources/DTBs/warsaw.dtb ms/Platforms/Xiaomi/warsawPkg/FdtBlob/sm8750-xiaomi-warsaw.dtb
           ls -l ms/Resources/DTBs/warsaw.dtb ms/Platforms/Xiaomi/warsawPkg/FdtBlob/sm8750-xiaomi-warsaw.dtb
@@ -55,6 +56,9 @@ jobs:
           # drivers only; annibalePkg references them as Binaries/annibale (repo README).
           ln -sfn dodge Binaries/annibale
           python3 build_uefi.py -d warsaw -r RELEASE -c
+
+      - name: Apply loader display patch (warsaw strings)
+        run: cp xk-patches/xnuloader/loader_06a_screen_ui.inc xk/xnuloader/loader_06a_screen_ui.inc
 
       - name: Build the XNU loader (loader-phone.efi)
         run: |
