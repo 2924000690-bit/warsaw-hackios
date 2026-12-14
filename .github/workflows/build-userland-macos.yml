@@ -1,0 +1,84 @@
+name: build-userland-macos
+
+# warsaw（REDMI K100）用户态里需要 iOS 26 SDK 的那部分：arm64e 的注入库与测试程序。
+# Debian 上没有 iPhoneOS 26 SDK，所以把它们放到 macOS runner 上编译，只回传 obj/（几十 MB）；
+# 镜像打包（mkapfs）仍在本地做——root.apfs 的 launchd 任务清单要读本机的 iOS rootfs。
+#
+# 与 build-kernel-macos 一样只留手动触发。runner/Xcode 也保持一致（macos-26 + Xcode 26.5）。
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-userland-macos
+  cancel-in-progress: false
+
+env:
+  HOMEBREW_NO_AUTO_UPDATE: 1
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode 26.5
+        run: |
+          ls -d /Applications/Xcode*.app
+          sudo xcode-select -s /Applications/Xcode_26.5.app
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-path
+          xcrun --sdk iphoneos --show-sdk-version
+
+      # 目录名必须是 hackios-xnu-kernel / hackios-xnu-userland：compile_targets.py 和 build.sh
+      # 都按 ../../hackios-xnu-kernel/tools/userland-driver 找驱动头文件。
+      - name: Clone the upstream repositories (k90-port)
+        run: |
+          git clone --depth 1 -b k90-port https://github.com/iola1999/hackios-xnu-userland.git hackios-xnu-userland
+          git clone --depth 1 -b k90-port https://github.com/iola1999/hackios-xnu-kernel.git hackios-xnu-kernel
+          echo "USERLAND_SHA=$(git -C hackios-xnu-userland rev-parse HEAD)" >> "$GITHUB_ENV"
+          echo "KERNEL_SHA=$(git -C hackios-xnu-kernel rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      # 与 userland/build.sh 的两段编译一致：
+      #   1. compile_targets.py —— 注入库、系统守护程序、测试程序（Darwin 上走 xcrun iphoneos，不需要 SDK 树）
+      #   2. libannibale-bb.dylib —— build.sh 单独编的那份 CommCenter 注入库
+      - name: Compile the arm64e userland
+        run: |
+          set -e
+          cd hackios-xnu-userland/userland
+          DRV=../../hackios-xnu-kernel/tools/userland-driver
+          python3 compile_targets.py --drv-dir "$DRV"
+          DYN="/usr/bin/xcrun -sdk iphoneos clang -arch arm64e -miphoneos-version-min=26.0 -O1 \
+            -Isrc/boot -Isrc/inject -Isrc/gfx -Isrc/services -Isrc/apps -Isrc/tests -I$DRV"
+          $DYN -c -fno-exceptions -fno-rtti -Wall -Wextra -DANNIBALE_BB_LAND_MASK=0 \
+            -o obj/inject_bb_cxx.o src/inject/inject_bb_cxx.cpp
+          $DYN -dynamiclib -install_name /annibale/lib/libannibale-bb.dylib -Wall -Wextra \
+            -DANNIBALE_BB_LAND_MASK=0 -framework CoreFoundation -undefined dynamic_lookup \
+            -o obj/libannibale-bb.dylib src/inject/inject_bb.c obj/inject_bb_cxx.o
+          /usr/bin/codesign --force --sign - obj/libannibale-bb.dylib
+          # arm64e 架构闸门：任何非 arm64e 的注入库都不该进镜像
+          for f in obj/libannibale-*.dylib obj/input26-service; do
+            [ -f "$f" ] || continue
+            archs=$(/usr/bin/lipo -archs "$f")
+            echo "$(basename "$f"): $archs $(du -h "$f" | cut -f1)"
+            case "$archs" in *arm64e*) ;; *) echo "not arm64e: $f"; exit 1;; esac
+          done
+
+      # obj/ 只回传产物，不带 .deps（依赖记录是构建机的绝对路径，本地也用不上）
+      - name: Pack the build products
+        run: |
+          cd hackios-xnu-userland/userland
+          tar -czf "$GITHUB_WORKSPACE/userland-obj.tgz" --exclude=.deps -C obj .
+          ls -lh "$GITHUB_WORKSPACE/userland-obj.tgz"
+          tar -tzf "$GITHUB_WORKSPACE/userland-obj.tgz" | wc -l
+
+      - name: Upload the build products
+        uses: actions/upload-artifact@v4
+        with:
+          name: userland-obj
+          path: userland-obj.tgz
+          compression-level: 0
+          if-no-files-found: error
