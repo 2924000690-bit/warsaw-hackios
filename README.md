@@ -34,6 +34,7 @@ tree in [`patches/`](patches/) on top:
 - `panel/warsaw_base.dtb` — base device tree extracted from the warsaw vendor_boot image (`Sun Alt. Thermal Profile v2` variant, dtb_0, msm-id 0x0100026A/0x00020000; calibrated on-device via the hw-fence/speed-bin fingerprints, fdtoverlay input)
 - `scripts/` — `apply-patches.sh`, `gen-panel-xml.mjs`
 - `.github/workflows/build-uefi.yml` — the whole build: clone upstream → apply patches → merge DTB → UEFI → loader → payload → `loader-shell-warsaw.img` artifact
+- `.github/workflows/build-kernel-macos.yml` — the XNU 12377 kernel with the ath12k Wi-Fi driver (macOS, Xcode 26.5): clone `k90-port` → `xnu26/apply.sh` → deps → header export (this also builds `ath12k.o` from upstream `wifi/lx`) → full build → `xnu-12377-kernel` artifact. Manual dispatch only. The kernel build is device-independent (`MACHINE=BCM2837`), so it builds upstream sources unchanged; see `athens-port/docs/BUILD-NOTES.md` §8.
 
 No vendor firmware or device binaries are stored here (the dtbo is a DT
 overlay of the device's hardware description, needed to boot our own build).
