@@ -122,11 +122,13 @@ jobs:
           file "$KERNEL"
           ls -l "$KERNEL"
           shasum -a 256 "$KERNEL"
-          strings -a "$KERNEL" | grep -m1 'Darwin Kernel Version' || true
-          # ath12k 必须真编进去了（官方内核约 933 处字符串；没编入时只剩弱存根的 4 处）
-          n=$(strings -a "$KERNEL" | grep -c ath12k || true)
+          strings -a "$KERNEL" 2>/dev/null | grep -m1 'Darwin Kernel Version' || true
+          # ath12k 必须真编进去了。校准数据（strings 全文行数）：
+          #   未链入（弱存根）= 4；已链入且 strip 过（仅 __cstring）= 57；
+          #   K90 官方 kernel.bin = 933，其中 867 是符号表名 _ath12k*，cstring 只有 66。
+          n=$(strings -a "$KERNEL" 2>/dev/null | grep -c ath12k || true)
           echo "ath12k strings: $n"
-          [ "$n" -ge 100 ] || { echo "ath12k is NOT linked in (wifi/lx missing upstream or NO_WIFI set?)" >&2; exit 1; }
+          [ "$n" -ge 40 ] || { echo "ath12k is NOT linked in (mk-ath12k.sh did not run or its object was not linked)" >&2; exit 1; }
           df -h /
 
       - name: Upload the kernel
