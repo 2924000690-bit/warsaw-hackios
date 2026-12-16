@@ -25,6 +25,9 @@ tree in [`patches/`](patches/) on top:
 - [iola1999/hackios-redmi-k90-annibale](https://github.com/iola1999/hackios-redmi-k90-annibale)
   — schema reference for the generated panel XML (`tools/dts2panelxml.py`).
 
+License and attribution for everything derived from the upstream projects:
+[`LICENSES/`](LICENSES/) (verbatim upstream license texts + notes).
+
 ## Files
 
 - `patches/` — cp-overwrite patch tree for mu-silicium (repo-relative paths), see `patches-manifest.txt` (sha256 of every file)
