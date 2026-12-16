@@ -61,11 +61,20 @@ jobs:
       - name: Report disk space
         run: df -h /
 
-      - name: Clone the kernel repository (k90-port)
+      - name: Clone the kernel repository (k90-port pinned + lx pool fix)
         run: |
           git clone --depth 1 -b k90-port https://github.com/iola1999/hackios-xnu-kernel.git xk
-          # 缓存键的一部分：上游分支换了内容，缓存的树就不能复用
-          echo "UPSTREAM_SHA=$(git -C xk rev-parse HEAD)" >> "$GITHUB_ENV"
+          git -C xk fetch --depth 1 origin 4c88b015058a9af3fa78eb7dd09e7cfde30b69fb
+          git -C xk checkout FETCH_HEAD
+          python3 - <<'PY'
+          p = 'xk/tools/mk-ath12k.sh'
+          s = open(p).read()
+          old = '-DLX_POOL_MB=80u -DLX_RINGS_MB=48u -DLX_ALIGN_NATURAL'
+          new = '-DLX_POOL_MB=80u -DLX_RINGS_MB=36u -DLX_ALIGN_NATURAL'
+          assert old in s
+          open(p, 'w').write(s.replace(old, new))
+          PY
+          echo "UPSTREAM_SHA=4c88b015058a9af3fa78eb7dd09e7cfde30b69fb" >> "$GITHUB_ENV"
 
       # 缓存整棵 xnu-src（补丁后的源码 + BUILD 对象），键=上游 commit。
       # 命中时连 apply.sh 都跳过；mtime 一起存住，make 才能做增量。
