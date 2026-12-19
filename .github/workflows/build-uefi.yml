@@ -1,7 +1,10 @@
 name: build-uefi
 
-# M1 lightup for REDMI K100 (warsaw, SM8750): mu-silicium UEFI + xnuloader + loader-shell img.
-# Flow per athens-port/docs/BUILD-NOTES.md §5 (local working dir kept its old name).
+# M1/M2 for warsaw (SM8750): mu-silicium UEFI + xnuloader + kernel payload → loader-shell-warsaw.img.
+# Steps: clone upstream → apply patches → merge DTB → UEFI → loader → payload → image.
+# With kernel_run_id empty it only produces the M1 menu image (no kernel in the payload)
+# and is triggered automatically on push; with a kernel_run_id it downloads that
+# build-kernel-macos run's `xnu-12377-kernel` artifact and bakes it into the payload.
 on:
   workflow_dispatch:
     inputs:

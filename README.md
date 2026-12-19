@@ -1,43 +1,87 @@
 # warsaw-port-ci
 
-CI-driven build for the HackiOS M1 "lightup" milestone on the REDMI K100
-(codename **warsaw**, SM8750, `qcom,sun`; DT root model "Qualcomm Technologies,
-Inc. Warsaw based on SM8750"): build the Mu-Silicium UEFI, the XNU loader and
-assemble `loader-shell-warsaw.img` for `fastboot boot` (no partition writes).
+REDMI K90 Ultra（codename **warsaw**，SM8750 / `qcom,sun`，DT model “Qualcomm Technologies,
+Inc. Warsaw based on SM8750”）上的 **HackiOS**（iOS 26.6.2 / 23G90）移植工程。
 
-## Based on
+本仓库只放 warsaw 专属的**补丁、脚本、CI workflow 和文档**，不 fork 上游源码：所有构建源码在
+CI 里从 [iola1999](https://github.com/iola1999) 的 `k90-port` 分支现拉、现打补丁，再编出
+UEFI、XNU 内核、loader 和启动镜像。
 
-This repository contains only warsaw-specific patches, scripts and the GitHub
-Actions workflow. **All build sources come from the upstream projects by
-[iola1999](https://github.com/iola1999)** — this repo does not fork them, the
-workflow checks out the upstream branches on every run and applies the patch
-tree in [`patches/`](patches/) on top:
+> 引导器菜单里那行 “REDMI K100 - Select Boot System” 是早期沿用的叫法，指的就是这台 warsaw。
 
-- [iola1999/hackios-mu-silicium](https://github.com/iola1999/hackios-mu-silicium)
-  (branch `k90-port`) — Mu/EDK2 UEFI. The [`patches/Platforms/Xiaomi/warsawPkg/`](patches/Platforms/Xiaomi/warsawPkg/)
-  tree is derived from that branch's `annibalePkg/` (REDMI K90, same SM8750 SoC):
-  global `annibale`→`warsaw` rename in the dsc/fdf/dec/DeviceBuild.py, warsaw
-  framebuffer 1280×2772, and the warsaw panel XML; the prebuilt-driver
-  references (`Binaries/annibale` = `dodge`) are kept as upstream intends.
-- [iola1999/hackios-xnu-kernel](https://github.com/iola1999/hackios-xnu-kernel)
-  (branch `k90-port`) — the XNU loader (`xnuloader/build.sh`), payload packing
-  (`mkpayload.py`) and image assembly (`mkxnuimg.py`) are used unmodified.
-- [iola1999/hackios-redmi-k90-annibale](https://github.com/iola1999/hackios-redmi-k90-annibale)
-  — schema reference for the generated panel XML (`tools/dts2panelxml.py`).
+## 现状
 
-License and attribution for everything derived from the upstream projects:
-[`LICENSES/`](LICENSES/) (verbatim upstream license texts + notes).
+| 部分 | 状态 |
+|---|---|
+| UEFI（Mu-Silicium `warsawPkg`，1280×2772） | 可用：loader 菜单 + USB Fastboot |
+| XNU 12377 内核（kernel v8） | 可用：`patches-xnu/` 三组 warsaw 驱动补丁 + ath12k Wi-Fi（lx 内存池 36 MB） |
+| 启动卷 | 暂借上游 K90 release 的 `flashboot.apfs`（4 MiB，见 `build-uefi.yml`） |
+| App Store 登录 / 下载 / 安装 | 可用（登录依赖 PC 侧 `sapd-oracle` 等外部组件，不在本仓库） |
+| App Store **加密 App（cryptid=1）启动** | ❌ 闪退：设备端没有 FairPlay 解密链路。调试到此为止，资料存档在 [`docs/fairplay/`](docs/fairplay/) |
+| 音频 / 摄像头 / 手电 / DisplayAttributes | 内核补丁已并入 `patches-xnu/`（用户态表现未逐一验收） |
 
-## Files
+刷入方法见 **[docs/FLASHING.md](docs/FLASHING.md)**（只刷 `boot_b`，`boot_a` 上的 Android 不动）。
 
-- `patches/` — cp-overwrite patch tree for mu-silicium (repo-relative paths), see `patches-manifest.txt` (sha256 of every file)
-- `patches-xk/xnuloader/loader_06a_screen_ui.inc` — display-string patch for the loader (REDMI K100 / warsaw instead of the annibale template strings)
-- `panel/warsaw-p12x.xml` — generated Mu-Silicium panel XML for the warsaw P12X DSC cmd panel
-- `panel/warsaw_dtbo_0.dtb` — device-tree overlay extracted from the warsaw phone's dtbo_a partition
-- `panel/warsaw_base.dtb` — base device tree extracted from the warsaw vendor_boot image (`Sun Alt. Thermal Profile v2` variant, dtb_0, msm-id 0x0100026A/0x00020000; calibrated on-device via the hw-fence/speed-bin fingerprints, fdtoverlay input)
-- `scripts/` — `apply-patches.sh`, `gen-panel-xml.mjs`
-- `.github/workflows/build-uefi.yml` — the whole build: clone upstream → apply patches → merge DTB → UEFI → loader → payload → `loader-shell-warsaw.img` artifact
-- `.github/workflows/build-kernel-macos.yml` — the XNU 12377 kernel with the ath12k Wi-Fi driver (macOS, Xcode 26.5): clone `k90-port` → `xnu26/apply.sh` → deps → header export (this also builds `ath12k.o` from upstream `wifi/lx`) → full build → `xnu-12377-kernel` artifact. Manual dispatch only. The kernel build is device-independent (`MACHINE=BCM2837`), so it builds upstream sources unchanged; see `athens-port/docs/BUILD-NOTES.md` §8.
+## 仓库结构
 
-No vendor firmware or device binaries are stored here (the dtbo is a DT
-overlay of the device's hardware description, needed to boot our own build).
+```
+.github/workflows/
+  build-kernel-macos.yml    XNU 12377 内核：k90-port@4c88b015 + patches-xnu/ 三个补丁 + LX_RINGS_MB 36
+                            → artifact `xnu-12377-kernel`，并推一份到 kernel-artifact 分支
+  build-uefi.yml            UEFI + xnuloader + payload → `loader-shell-warsaw.img`
+                            （push 自动跑 = M1 菜单镜像；填 kernel_run_id = M2，把内核打进 payload）
+  build-userland-macos.yml  arm64e 注入库/守护程序/测试程序（iOS 26 SDK，回传 userland-obj.tgz）
+  build-appleid-macos.yml   Apple ID 用户态（redwood_anisetted / libannibale-store26.dylib / redwood_bio_ctl）
+patches/                    mu-silicium 的 cp-overwrite 补丁树（Platforms/Xiaomi/warsawPkg + Resources/Configs/warsaw.toml）
+patches-manifest.txt        patches/ 每个文件的 sha256（apply-patches.sh 用来校验）
+patches-xk/                 xnuloader 补丁（loader_06a_screen_ui.inc：界面里的 warsaw / REDMI K100 字符串）
+patches-xnu/                XNU 内核补丁（*.patch.gz.b64 = base64(gzip(git diff))）：
+                              warsaw-audio-camera-drivers  音频功放 + 摄像头驱动 + camsensor 配置
+                              warsaw-cam-power             摄像头供电轨（ldom6 AVDD / ldob9 VAF）
+                              warsaw-display-attributes    MiniIOMobileFramebuffer DisplayAttributes
+panel/                      warsaw 设备树（vendor_boot 的 base dtb + dtbo_a 的 overlay）和面板 XML（P12X DSC cmd）
+scripts/
+  apply-patches.sh          把 patches/ 拷进 mu-silicium 检出并按 manifest 校验
+  gen-panel-xml.mjs         从 dtb 生成 Mu-Silicium 面板 XML（参考 annibale 的 dts2panelxml.py）
+docs/
+  FLASHING.md               刷入教程（给别人看的）
+  fairplay/                 FairPlay 离线解密调试存档：结论、脚本、设备日志、采样轨迹
+LICENSES/                   上游许可证原文与归属说明
+```
+
+## 构建（GitHub Actions）
+
+所有 workflow 都只支持手动触发：**Actions → 选 workflow → Run workflow**。
+
+1. **build-kernel-macos**（macos-26 + Xcode 26.5，约几十分钟）
+   编出 `xnu-12377-kernel` artifact（`mach.development.bcm2837`），同时把同一份二进制推到
+   `kernel-artifact` 分支的 `kernel-warsaw-drivers-v3.bin`。
+2. **build-uefi**（ubuntu-24.04）
+   - `kernel_run_id` 留空：只出 M1 菜单镜像（push 到 `main` 时也会自动跑这个）。
+   - `kernel_run_id` 填第 1 步的 run id：下载该次运行的内核并打进 payload，得到完整的
+     `loader-shell-warsaw.img`（artifact `loader-shell-warsaw`）。
+   - 镜像内容：BootShim + Mu-Silicium UEFI（`warsawPkg`，DTB 由 `panel/` 用 `fdtoverlay` 合并）+
+     xnuloader + payload（内核 + 启动卷 `flashboot.apfs`），cmdline 见 `WARSAW_CMDLINE`。
+3. **build-userland-macos** / **build-appleid-macos**（macos-26）
+   编 arm64e 用户态产物，分别上传 `userland-obj` artifact / 推 `appleid-artifact` 分支。
+   `build-appleid-macos` 取上游 [GIT-LINCC/nx789j-hakios-ios26](https://github.com/GIT-LINCC/nx789j-hakios-ios26)
+   的几个源文件 + apple-auth + mbedtls 编译，**目前尚无成功产物**（最近一次运行未通过）。
+
+## 上游与许可
+
+构建时拉取的上游仓：
+
+- [iola1999/hackios-mu-silicium](https://github.com/iola1999/hackios-mu-silicium)（`k90-port`）— Mu/EDK2 UEFI；`patches/Platforms/Xiaomi/warsawPkg/` 派生自其 `annibalePkg/`
+- [iola1999/hackios-xnu-kernel](https://github.com/iola1999/hackios-xnu-kernel)（`k90-port`）— XNU 内核 + xnuloader；`patches-xnu/` 在其 commit `4c88b015` 上打
+- [iola1999/hackios-xnu-userland](https://github.com/iola1999/hackios-xnu-userland)（`k90-port`）— 用户态注入库/守护程序
+- [iola1999/hackios-redmi-k90-annibale](https://github.com/iola1999/hackios-redmi-k90-annibale)（`v0.2.8`）— 面板 XML schema 参考；`flashboot.apfs` 启动卷（构建时下载，不入库）
+- [GIT-LINCC/nx789j-hakios-ios26](https://github.com/GIT-LINCC/nx789j-hakios-ios26)、apple-auth、mbedtls — `build-appleid-macos` 与 FairPlay 调研的参照
+
+许可证与归属见 [`LICENSES/`](LICENSES/)。仓库里不含厂商固件；`panel/*.dtb` 是从本机
+`vendor_boot` / `dtbo` 分区提取的硬件描述（boot 自己的构建所必需）。
+
+## 历史
+
+2026-12-16 建的临时公开仓库 **warsaw-kernel-ci**（内核 / 驱动补丁 / Apple ID 的 CI 镜像）
+已并入本仓库（`patches-xnu/`、`build-kernel-macos.yml`、`build-appleid-macos.yml`）并归档；
+它 `kernel-artifact` 分支里留着旧的 `kernel-36u.*`、`kernel-warsaw-drivers-v2/v3.bin`。

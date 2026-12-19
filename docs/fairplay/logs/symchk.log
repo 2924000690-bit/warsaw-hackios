@@ -1,0 +1,27 @@
+sec=0x34f049d68 mg=0x34f02a0f8 ls=0x34fe031c8
+SecCertificateCopyProperties OK
+SecCertificateCopySubjectPublicKeyInfoSHA256Digest OK
+SecCmsDecoderCreate OK
+SecCmsDecoderUpdate OK
+SecCmsDecoderDestroy OK
+SecCmsMessageGetContent OK
+SecCmsMessageContentLevel OK
+SecCmsMessageContentLevelCount OK
+SecCmsMessageDestroy OK
+SecCmsContentInfoGetContent OK
+SecCmsContentInfoGetContentTypeTag OK
+SecTrustCreateWithCertificates OK
+SecTrustSetAnchorCertificates OK
+SecTrustSetAnchorCertificatesOnly OK
+SecTrustSetPolicies OK
+SecTrustSetVerifyDate OK
+SecPolicyCreateWithProperties OK
+SecTaskCreateWithAuditToken OK
+SecCertificateCreateWithData OK
+SecCmsDecoderFinish OK
+SecCmsSignedDataGetCertificateList OK
+SecTrustEvaluate OK
+MGCopyAnswer OK
+sysctlbyname OK
+csr_get_active_config OK
+gethostuuid OK

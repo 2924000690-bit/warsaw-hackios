@@ -1,0 +1,84 @@
+open /private/var/tmp/fp_test -> /private/var/tmp/fp_test flags=0x0
+open /private/var/tmp/fp_test/Info.plist -> /private/var/tmp/fp_test/Info.plist flags=0x0
+dlopen /System/Library/Frameworks/CoreFoundation.framework/CoreFoundation mode=0x0
+dlopen /usr/lib/swift/libswiftCore.dylib mode=0x0
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+dlopen /tmp/fp_test/libfpdstub.dylib mode=0xa
+dlopen /tmp/fp_test/fairplayd_ios_bypass.bundle mode=0x6
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+ptrace req=31
+bootstrap_check_in com.apple.unfreed
+bootstrap_check_in com.apple.fairplayd
+bootstrap_check_in com.apple.fpsd
+bootstrap_check_in com.apple.arcade.fpsd
+bootstrap_check_in com.apple.fpsd.sim
+IOGetMatchingService cls=com_apple_driver_FairPlayIOKit
+IOServiceOpen svc=0x7f001005 type=0
+IOConnectCallStructMethod conn=0x7f001006 sel=22 inCnt=0 outCnt=4
+  ra=0x10338ffcc base=0x103030000 off=0x35ffcc
+  filled outS[4] with 0x00
+IOConnectCallStructMethod conn=0x7f001006 sel=23 inCnt=0 outCnt=4
+  ra=0x10331f3fc base=0x103030000 off=0x2ef3fc
+  filled outS[4] with 0x00
+IOConnectCallStructMethod conn=0x7f001006 sel=21 inCnt=552 outCnt=552
+  ra=0x103117994 base=0x103030000 off=0xe7994
+  inS[96]=02000000e371515e3afd03ec00000000a600000000000000b1adbaa700000000e9d57f56e3e1dbdc3395e21411b7f1d8c3b2528f23989ee3606fcb8758b3679dbb6af98936624214cd4eb5367e9ffe510260628c1966b3e3c3eea37d27a4eb9b
+  filled outS[552] with 0x00
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+dlopen /tmp/fp_test/libfix.dylib mode=0xa
+dlopen /tmp/fp_test/libmacstub_sd.dylib mode=0xa
+dlopen /tmp/fp_test/storedownloadd_ios.bundle mode=0x6
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+dlopen /tmp/fp_test/libmacstub_amp.dylib mode=0xa
+dlopen /tmp/fp_test/AMPLibraryAgent_ios.bundle mode=0x6
+open /private/var/tmp/fp_test -> /private/var/tmp/fp_test flags=0x0
+open /private/var/tmp/fp_test/Info.plist -> /private/var/tmp/fp_test/Info.plist flags=0x0
+oslog[impl]: Initial ID for store services requests will be %u
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+dlopen /tmp/fp_test/CoreFP.framework/Versions/A/CoreFP mode=0xa
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+dlopen /tmp/fp_test/CoreFP.framework/Versions/A/CoreFP mode=0xa
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+dlopen /tmp/fp_test/CoreFP.framework/Versions/A/CoreFP mode=0xa
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+open /tmp/fp_test/run.log -> /tmp/fp_test/run.log flags=0x209
+bootstrap_look_up com.apple.fpsd

@@ -1,0 +1,31 @@
+== main enter pid=608
+h_fpd=0x39c9dd440
+fpd_base=0x103104000
+worker created rc=0
+worker start dsid=22291784221 mac=10ffe08c2d8a
+calling fpd_main=0x103ceb068
+fpd_main returned rc=0 nsamples=26743
+S off=0xfffffffffe6361ec cnt=1
+S off=0x1fcc cnt=1
+S off=0x9b9c cnt=1
+S off=0xcc24 cnt=1
+S off=0xde70 cnt=1
+S off=0xde8c cnt=1
+S off=0xdeb0 cnt=1
+S off=0x123e0 cnt=232
+S off=0x123e8 cnt=1
+S off=0x12404 cnt=3
+S off=0x12420 cnt=1
+S off=0x12a00 cnt=859
+is_ready=1
+h_sd=0x39c9c1160 err=-
+h_amp=0x39c9c2190 err=-
+sd_base=0x102610000 amp_base=0x104138000
+sd_load rc=0
+amp_load rc=0
+probe dlopen CoreFP h=0x39c9c3120 err=-
+probe dlsym WIn9UJ86JKdV4dM = 0x1065fb68c
+probe dlsym X46O5IeS = 0x1065fb8f4
+probe dlsym YlCJ3lg = 0x1065fbdd0
+probe dlsym lxpgvVMLd0S7uRl = 0x1065fd1a8
+probe dlsym dku592fbFAj = 0x1065fd3a0
