@@ -22,6 +22,18 @@ UEFI、XNU 内核、loader 和启动镜像。
 
 刷入方法见 **[docs/FLASHING.md](docs/FLASHING.md)**（只刷 `boot_b`，`boot_a` 上的 Android 不动）。
 
+## 下载（Release）
+
+**[v0.1.0](https://github.com/2924000690-bit/warsaw-port-ci/releases/tag/v0.1.0)**
+
+- `boot-ios-3.img` — 96 MiB 整分区镜像（Android boot 格式 + AVB 页脚），直接刷 `boot_b`：
+  loader + XNU 12377 kernel v8 + 启动卷 + 48 MiB 偏移处内嵌的 root 系统盘（`root-warsaw-appleid.apfs`）
+- `kernel-warsaw-drivers-v3.bin` — 内核 kernel v8 单独一份
+- `*.sha256` — 校验文件
+
+系统镜像（root 系统盘）不进 git 仓库、CI 也造不出来：它要用 Apple 的 iOS 26.6.2 IPSW 加本机
+Android 分区里的固件在本地合成，而且带本机的 Wi-Fi 出厂 MAC，所以只作为 Release 资产整包发布。
+
 ## 仓库结构
 
 ```

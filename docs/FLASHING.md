@@ -10,10 +10,13 @@
 - 一台装了 `platform-tools`（`adb`、`fastboot`）的电脑（Windows / Linux / macOS 都行）
 - 手机已解锁 Bootloader（BL）
 - 一根能传数据的线，电量 ≥ 50%
-- 镜像 `loader-shell-warsaw.img`：
-  1. 打开本仓库的 **Actions → build-uefi → Run workflow**，`kernel_run_id` 填最近一次成功的
-     **build-kernel-macos** 运行的 run id（不填只会得到不含内核的 M1 菜单镜像）；
-  2. 跑完后在该次运行页面底部下载 artifact **loader-shell-warsaw**，解压得到 `loader-shell-warsaw.img`。
+- 镜像（二选一）：
+  1. **推荐**：在 [Releases](../../releases) 下载 `boot-ios-3.img`（96 MiB 整分区镜像：loader +
+     kernel v8 + 启动卷 + 内嵌 root 系统盘），校验 `boot-ios-3.img.sha256` 后直接刷；
+  2. 自己构建：**Actions → build-uefi → Run workflow**，`kernel_run_id` 填最近一次成功的
+     **build-kernel-macos** 运行的 run id，跑完后下载 artifact **loader-shell-warsaw**，
+     解压得到 `loader-shell-warsaw.img`（自构建镜像沿用 K90 的 `flashboot.apfs` 启动卷、
+     **不含 root 系统盘**，只适合开发验证）。
 - 先确认电脑能识别设备：`fastboot devices` 有输出（见下一步怎么进 fastboot）。
 
 下文命令用 `-s <序列号>` 指定设备；电脑只连了一台手机时可以去掉。
@@ -37,7 +40,7 @@ fastboot -s xnuloader reboot-bootloader
 ## 2. 刷入 boot_b
 
 ```
-fastboot -s c950b12e flash boot_b loader-shell-warsaw.img
+fastboot -s c950b12e flash boot_b boot-ios-3.img
 ```
 
 成功会显示 `Sending 'boot_b' ... OKAY` / `Writing 'boot_b' ... OKAY` / `Finished`。
