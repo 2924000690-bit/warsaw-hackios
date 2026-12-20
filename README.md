@@ -97,5 +97,6 @@ LICENSES/                   上游许可证原文与归属说明
 ## 历史
 
 2026-12-16 建的临时公开仓库 **warsaw-kernel-ci**（内核 / 驱动补丁 / Apple ID 的 CI 镜像）
-已并入本仓库（`patches-xnu/`、`build-kernel-macos.yml`、`build-appleid-macos.yml`）并归档；
-它 `kernel-artifact` 分支里留着旧的 `kernel-36u.*`、`kernel-warsaw-drivers-v2/v3.bin`。
+已并入本仓库（`patches-xnu/`、`build-kernel-macos.yml`、`build-appleid-macos.yml`）并删除；
+它 `kernel-artifact` 分支里旧的 `kernel-36u.*`、`kernel-warsaw-drivers-v2/v3.bin` 已原样迁到本仓库的
+`kernel-artifact` 分支。现在内核/驱动/系统盘的构建与产物都只在本仓库。
