@@ -49,6 +49,19 @@ python3 hackios-k90-v0.3.2/hackios-xnu-kernel/tools/reseal-loader-img.py \
 `reseal-loader-img.py` 原样保留参考镜像的 BootShim + UEFI FD + DTB，用新 payload 重打 gzip 内核并加 AVB 页脚。
 做完 `fastboot -s <序列号> flash boot_b boot-ios.img`。
 
+## 自检
+
+- `stat -c %s boot-ios.img` 应为 **100,663,296** 字节（96 MiB，与 `boot_b` 分区一致）；
+- `stat -c %s root-warsaw.apfs` 的数值必须等于第 2 步传给 `--ramdisk-file boot_b:<SZ>:50331648` 的 `SZ`，
+  且不超过 `50331648` 字节（48 MiB，即 96 MiB 减去 48 MiB 偏移）；root 变大超出时要先给 `FW` 目录瘦身；
+- `kernel-warsaw-drivers-v3.bin` 的 sha256 应是 `d9e80673ad2e3adfba505533a09d4b000f85544f38dc6e2341a94eeb38b68b63`；
+- 打完 `payload.bin` 后关键字段应为：`loader.efi`（约 159 KB）、`kernel`（22,102,176）、`rdimage`（4,194,304）、
+  `cmdline`（762 字节）、`memsize`（340000000）、`identity`（v57）、`ramdisk_file`（`boot_b:<SZ>:50331648`）；
+- 封完再核对一遍整包 sha256，并重新按 [`../docs/FLASHING.md`](../docs/FLASHING.md) 第 3 节校验。
+
+> `rebuild_root.py` 是从本仓库实际跑通的流程参数化改写而来（Staging 步骤与上游 `assemble.py build` 等价），
+> 如果在你的环境里上游 `assemble.py` 有更新，以其为准调整。
+
 ## cmdline.txt 里的 warsaw 专属值
 
 `pcie_bdf=bd_p12x.elf`（warsaw 的 PCIe BDF，K90 是 `bd_p11.elf`）、`fbwidth=1206 fbheight=2622 fbpitch=460`、

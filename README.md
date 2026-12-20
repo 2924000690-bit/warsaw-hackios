@@ -1,4 +1,4 @@
-# warsaw-port-ci
+# warsaw-hackios
 
 REDMI K90 Ultra（codename **warsaw**，SM8750 / `qcom,sun`，DT model “Qualcomm Technologies,
 Inc. Warsaw based on SM8750”）上的 **HackiOS**（iOS 26.6.2 / 23G90）移植工程。
@@ -20,11 +20,12 @@ UEFI、XNU 内核、loader 和启动镜像。
 | App Store **加密 App（cryptid=1）启动** | ❌ 闪退：设备端没有 FairPlay 解密链路。调试到此为止，资料存档在 [`docs/fairplay/`](docs/fairplay/) |
 | 音频 / 摄像头 / 手电 / DisplayAttributes | 内核补丁已并入 `patches-xnu/`（用户态表现未逐一验收） |
 
-刷入方法见 **[docs/FLASHING.md](docs/FLASHING.md)**（只刷 `boot_b`，`boot_a` 上的 Android 不动）。
+完整刷入教程见 **[docs/FLASHING.md](docs/FLASHING.md)**：从装 `platform-tools`、进 fastboot、校验 sha256、
+只刷 `boot_b`、切槽到回 Android、CI 构建、救砖排查都有逐步说明。**只刷 `boot_b`，`boot_a` 上的 Android 不动。**
 
 ## 下载（Release）
 
-**[v0.1.0](https://github.com/2924000690-bit/warsaw-port-ci/releases/tag/v0.1.0)**
+**[v0.1.0](https://github.com/2924000690-bit/warsaw-hackios/releases/tag/v0.1.0)**
 
 - `boot-ios-warsaw.img` — 96 MiB 完整引导镜像（Android boot 格式 + AVB 页脚），直接刷 `boot_b`：
   loader + XNU 12377 kernel v8 + 启动卷 + 48 MiB 偏移处内嵌的 root 系统盘（Apple ID 用户态 debug 版）。
