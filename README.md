@@ -101,3 +101,9 @@ LICENSES/                   上游许可证原文与归属说明
 已并入本仓库（`patches-xnu/`、`build-kernel-macos.yml`、`build-appleid-macos.yml`）并删除；
 它 `kernel-artifact` 分支里旧的 `kernel-36u.*`、`kernel-warsaw-drivers-v2/v3.bin` 已原样迁到本仓库的
 `kernel-artifact` 分支。现在内核/驱动/系统盘的构建与产物都只在本仓库。
+
+## 赞赏
+
+如果这个项目对你有帮助，欢迎扫码赞赏支持（完全自愿）：
+
+<img src="docs/wechat-reward.png" alt="微信赞赏码" width="260">
