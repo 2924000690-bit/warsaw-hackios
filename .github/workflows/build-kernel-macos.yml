@@ -3,7 +3,7 @@ name: build-kernel-macos
 # REDMI K90 Ultra（warsaw, SM8750）的 XNU 12377 内核（带 warsaw 驱动补丁，即 "kernel v8"）。
 # 内核构建与设备无关（MACHINE=BCM2837 写死），设备差异留到运行时（DTB + cmdline）。
 #
-# 在 k90-port 固定 commit 4c88b015 上依次打 patches-xnu/ 里的三个补丁：
+# 在 k90-port 固定 commit e39199a5（2026-12-22，基带/SIM/传感器/蓝牙那批已并入）上依次打 patches-xnu/ 里的三个补丁：
 #   warsaw-audio-camera-drivers  音频功放 + 摄像头驱动 + camsensor 配置
 #   warsaw-cam-power             摄像头供电轨修正（ldom6 AVDD / ldob9 VAF）
 #   warsaw-display-attributes    MiniIOMobileFramebuffer DisplayAttributes
@@ -29,7 +29,7 @@ concurrency:
 
 env:
   HOMEBREW_NO_AUTO_UPDATE: 1
-  UPSTREAM_COMMIT: 4c88b015058a9af3fa78eb7dd09e7cfde30b69fb
+  UPSTREAM_COMMIT: e39199a5dfb9c5777d8d75b21d2375db83d5c065
   XNU_SRC: xk/xnu-src/xnu-12377.121.6
   KERNEL: xk/xnu-src/xnu-12377.121.6/BUILD/obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837
 
@@ -70,14 +70,10 @@ jobs:
             git -C xk apply "/tmp/$name.patch"
             echo "applied patches-xnu/$name.patch"
           done
-          python3 - <<'PY'
-          p = 'xk/tools/mk-ath12k.sh'
-          s = open(p).read()
-          old = '-DLX_POOL_MB=80u -DLX_RINGS_MB=48u -DLX_ALIGN_NATURAL'
-          new = '-DLX_POOL_MB=80u -DLX_RINGS_MB=36u -DLX_ALIGN_NATURAL'
-          assert old in s
-          open(p, 'w').write(s.replace(old, new))
-          PY
+          # 用 sed 而不是 heredoc：YAML 块标量会保留行首缩进，python3 - <<'PY' 读到的是
+          # 带缩进的源码，会直接 IndentationError。
+          sed -i 's/-DLX_POOL_MB=80u -DLX_RINGS_MB=48u -DLX_ALIGN_NATURAL/-DLX_POOL_MB=80u -DLX_RINGS_MB=36u -DLX_ALIGN_NATURAL/' xk/tools/mk-ath12k.sh
+          grep -n 'LX_RINGS_MB' xk/tools/mk-ath12k.sh
 
       # 依赖（iPhoneOS SDK 软链 + usr/local 覆盖层）→ 导头 → 两个静态库 → 完整构建。
       # 顺序不能乱：build-macos.sh exporthdrs installhdrs 必须先跑，deps-macos.sh --stage2
