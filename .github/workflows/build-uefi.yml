@@ -61,10 +61,10 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.kernel_run_id != ''
         run: |
           curl -fsSL -o k90-release.tar.gz \
-            https://github.com/iola1999/hackios-redmi-k90-annibale/releases/download/v0.2.8/hackios-k90-v0.2.8.tar.gz
-          tar -xzf k90-release.tar.gz --strip-components=2 hackios-k90-v0.2.8/payload/flashboot.apfs
+            https://github.com/iola1999/hackios-redmi-k90-annibale/releases/download/v0.3.5-g48.1/hackios-k90-v0.3.5-g48.1.tar.gz
+          tar -xzf k90-release.tar.gz --strip-components=2 hackios-k90-v0.3.5-g48.1/payload/flashboot.apfs
           ls -l flashboot.apfs
-          echo "02eb9dc0a9ae74c05ee57727bf5965b6d9713a60dce1bd3570f080afd621da6b  flashboot.apfs" | sha256sum -c -
+          echo "50033588b40217b688a506b51fa77da417f7a2f4c0ba542bf0f04995e036ef03  flashboot.apfs" | sha256sum -c -
 
       - name: Install device-tree tools
         run: |
@@ -100,19 +100,27 @@ jobs:
           ln -sfn dodge Binaries/annibale
           python3 build_uefi.py -d warsaw -r RELEASE -c
 
+      # 用 sed 改字符串而不是整文件覆盖：上游 loader_06a_screen_ui.inc 一直在改，
+      # 覆盖会丢它的改动（12/16→12/22 这个文件就动过行尾与排版）。
       - name: Apply loader display patch (warsaw strings)
         run: |
-          test -f patches-xk/xnuloader/loader_06a_screen_ui.inc
-          cp patches-xk/xnuloader/loader_06a_screen_ui.inc xk/xnuloader/loader_06a_screen_ui.inc
+          f=xk/xnuloader/loader_06a_screen_ui.inc
+          test -f "$f"
+          sed -i 's|USB Fastboot  -  annibale|USB Fastboot  -  warsaw|g' "$f"
+          sed -i 's|REDMI K90  -  Select Boot System|REDMI K100  -  Select Boot System|g' "$f"
+          grep -n 'USB Fastboot  -  warsaw' "$f"
+          grep -n 'REDMI K100  -  Select Boot System' "$f"
 
       - name: Build the XNU loader (loader-phone.efi)
         run: |
           cd xk/xnuloader
           LOADER_VERSION=warsaw-m1 EXTRA_CFLAGS=-DDIRECT_PHONE_PLAT ./build.sh
 
-      # warsaw cmdline = upstream mkstandalone.py DEFAULT_CMDLINE, retargeted:
+      # warsaw cmdline = upstream v0.3.5 mkstandalone.py DEFAULT_CMDLINE, retargeted:
       # fbwidth=1280 fbheight=2772 fbpitch=5120, pcie_bdf=bd_p12x.elf (warsaw's own BDF;
-      # K90 used bd_p11.elf). Both are warsaw values, the triple only matters from M2 on.
+      # K90 used bd_p11.elf), 加 warsaw 的 adreno8/touch/fb 调参并保留 ufs_write。
+      # 基带参数跟随 12/22 上游：wifi=1/wifi_mlo/wifi_station 已由 wifi_awdl 取代，
+      # modem_no_wds=0 + ipa_data=1 + bb_sim_activation=1（通话/短信/数据那套）。
       - name: Pack the XNUP payload
         env:
           WARSAW_CMDLINE: >-
@@ -122,10 +130,10 @@ jobs:
             touchscreen=2 buttons=1 battery=1 gpu_log=0 metal=1 cpufreq=1 fb_threads=2
             touch_lat=0 gpu_coherent=1 fb_flip=2 fb_beat=0 fb_hz=120 fb_ca_hz=120 fb_idle_probe=3 dl_max=1
             touch_poll_us=4000 pcie=10 pcie_power=1 pcie_sleep_clock=board pcie_bdf=bd_p12x.elf
-            pcie_smps_hpm=1 pcie_bt_en=1 pcie_aop_pdc=1 pcie_rddm=1 wifi=1 wifi_mlo=1
-            wifi_station=1 ufs=2 ufs_native=1 ufs_write=1
+            pcie_smps_hpm=1 pcie_bt_en=1 pcie_aop_pdc=1 pcie_rddm=1 wifi_awdl=1
+            ufs=2 ufs_native=1 ufs_write=1
             bt=4 cam=5 torch=1 fbwidth=1280 fbheight=2772 fbpitch=5120
-            modem=3 bb=1 modem_no_wds=1 modem_nas_usage=2
+            modem=3 bb=1 ipa_data=1 modem_no_wds=0 bb_sim_activation=1 modem_nas_usage=2
         run: |
           cd xk/xnuloader
           # 内核（21.4MB）+ 启动卷（4MiB）都在 PAYLOAD_CAP 55MB 之内；
