@@ -1,5 +1,6 @@
 name: build-kernel-macos
 
+# retrigger: 2026-12-23 (上次排队 15 分钟被取消，重新排队)
 # REDMI K90 Ultra（warsaw, SM8750）的 XNU 12377 内核（带 warsaw 驱动补丁，即 "kernel v8"）。
 # 内核构建与设备无关（MACHINE=BCM2837 写死），设备差异留到运行时（DTB + cmdline）。
 #
