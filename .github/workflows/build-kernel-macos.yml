@@ -1,7 +1,7 @@
 name: build-kernel-macos
 
-# retrigger #4: 2026-12-23 (GitHub macos-26 托管 runner 容量不足，前 4 次排队 15 分钟未分到被自动取消；schedule 也迟迟未触发，改手动重试)
-# 保留 schedule 每 30 分钟自动重试（cron 7,37 UTC）；成功后可以删掉。
+# retrigger #5: 2026-12-23 (GitHub macos-26 托管 runner 容量不足，前 5 次排队 15 分钟未分到被自动取消；已加 kernel-build-retry 自动重跑)
+# 保留 schedule 每 30 分钟自动重试（cron 7,37 UTC）；成功后可以删掉 schedule 和 kernel-build-retry。
 # REDMI K90 Ultra（warsaw, SM8750）的 XNU 12377 内核（带 warsaw 驱动补丁，即 "kernel v8"）。
 # 内核构建与设备无关（MACHINE=BCM2837 写死），设备差异留到运行时（DTB + cmdline）。
 #
