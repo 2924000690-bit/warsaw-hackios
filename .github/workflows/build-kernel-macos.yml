@@ -14,9 +14,13 @@ name: build-kernel-macos
 #   - artifact `xnu-12377-kernel`（mach.development.bcm2837）→ 喂给 build-uefi 的 kernel_run_id
 #   - kernel-artifact 分支：kernel-warsaw-drivers-v3.bin + .sha256（永久保存的同一份二进制）
 #
-# 只留手动触发：一轮构建数十分钟，避免误触发。
+# 手动触发为主；另外改这个 workflow 文件本身时自动跑一次，改完 CI 直接验证。
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-kernel-macos.yml'
 
 permissions:
   contents: write
