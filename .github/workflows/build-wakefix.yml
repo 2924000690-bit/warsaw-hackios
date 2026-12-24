@@ -1,0 +1,44 @@
+name: build-wakefix
+
+# 编译 libannibale-wakefix.dylib（绕开点亮屏幕时 SBWakeLogger 空 CFNumber 导致的 SpringBoard 崩溃）。
+on:
+  push:
+    paths:
+      - 'ci/wakefix-trigger.txt'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode 26.5
+        run: |
+          ls -d /Applications/Xcode*.app
+          sudo xcode-select -s /Applications/Xcode_26.5.app
+          xcrun --sdk iphoneos --show-sdk-path
+
+      - name: Compile wakefix dylib
+        run: |
+          set -e
+          xcrun --sdk iphoneos clang -arch arm64e -miphoneos-version-min=26.0 -O1 -fobjc-arc \
+            -dynamiclib -install_name /annibale/lib/libannibale-wakefix.dylib \
+            -framework Foundation -lobjc \
+            -o libannibale-wakefix.dylib patches/wakefix/AnnibaleWakeFix.m
+          codesign --force --sign - libannibale-wakefix.dylib
+          file libannibale-wakefix.dylib
+          lipo -archs libannibale-wakefix.dylib
+          shasum -a 256 libannibale-wakefix.dylib
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: wakefix
+          path: libannibale-wakefix.dylib
+          compression-level: 0
+          if-no-files-found: error
