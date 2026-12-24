@@ -1,8 +1,8 @@
 name: build-kernel-macos
 
-# retrigger #6: 2026-12-24（attempt 2 终于分到 macos-26 runner，但第 5 步 3 秒就失败——macOS 是 BSD sed，
-# `sed -i 's/.../' file` 写法在 macOS 上直接报错；改成 perl -pi 并补诊断输出/失败日志转储）
-# 保留 schedule 每 30 分钟自动重试（cron 7,37 UTC）；成功后可以删掉 schedule 和 kernel-build-retry。
+# 2026-12-24: 已成功（run 51566140429 attempt 3，macos-26 runner）——产物 kernel sha256
+# b764f232419f9363f862410ae81d474fd0b452664a5add428b59d3756f8c53c9，已推到 kernel-artifact 分支。
+# 已去掉 schedule / push 自动触发（只剩 workflow_dispatch 手动触发），避免成功后每 30 分钟重复编。
 # REDMI K90 Ultra（warsaw, SM8750）的 XNU 12377 内核（带 warsaw 驱动补丁，即 "kernel v8"）。
 # 内核构建与设备无关（MACHINE=BCM2837 写死），设备差异留到运行时（DTB + cmdline）。
 #
@@ -16,16 +16,8 @@ name: build-kernel-macos
 # 产物：
 #   - artifact `xnu-12377-kernel`（mach.development.bcm2837）→ 喂给 build-uefi 的 kernel_run_id
 #   - kernel-artifact 分支：kernel-warsaw-drivers-v3.bin + .sha256（永久保存的同一份二进制）
-#
-# 手动触发为主；另外改这个 workflow 文件本身时自动跑一次，改完 CI 直接验证。
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/build-kernel-macos.yml'
-  schedule:
-    - cron: '7,37 * * * *'
 
 permissions:
   contents: write
@@ -84,8 +76,8 @@ jobs:
             git -C xk apply "/tmp/$name.patch"
             echo "applied patches-xnu/$name.patch"
           done
-          # macOS 是 BSD sed：`sed -i 's/.../' file` 会把表达式当备份后缀直接报错（上一轮第 5 步 3 秒挂就是这个）。
-          # 用 perl -pi 跨平台改写，改完再 grep 校验真改到了。
+          # macOS 是 BSD sed：`sed -i 's/.../' file` 会把表达式当备份后缀直接报错。用 perl -pi 跨平台改写，
+          # 改完再 grep 校验真改到了。
           perl -pi -e 's/-DLX_POOL_MB=80u -DLX_RINGS_MB=48u -DLX_ALIGN_NATURAL/-DLX_POOL_MB=80u -DLX_RINGS_MB=36u -DLX_ALIGN_NATURAL/' xk/tools/mk-ath12k.sh
           grep -n 'LX_RINGS_MB' xk/tools/mk-ath12k.sh
           grep -q 'LX_RINGS_MB=36u' xk/tools/mk-ath12k.sh
