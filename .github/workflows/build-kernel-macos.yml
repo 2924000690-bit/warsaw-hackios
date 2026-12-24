@@ -2,11 +2,12 @@ name: build-kernel-macos
 
 # 2026-12-24: 已成功（run 51566140429 attempt 3，macos-26 runner）——产物 kernel sha256
 # b764f232419f9363f862410ae81d474fd0b452664a5add428b59d3756f8c53c9，已推到 kernel-artifact 分支。
+# 2026-12-24 第二轮：上游 k90-port 已到 197af460（GPU 功耗/纹理/IOSurface/显示修复），重新编译。
 # 已去掉 schedule / push 自动触发（只剩 workflow_dispatch 手动触发），避免成功后每 30 分钟重复编。
 # REDMI K90 Ultra（warsaw, SM8750）的 XNU 12377 内核（带 warsaw 驱动补丁，即 "kernel v8"）。
 # 内核构建与设备无关（MACHINE=BCM2837 写死），设备差异留到运行时（DTB + cmdline）。
 #
-# 在 k90-port 固定 commit e39199a5（2026-12-22，基带/SIM/传感器/蓝牙那批已并入）上依次打 patches-xnu/ 里的三个补丁：
+# 在 k90-port 固定 commit 197af460 上依次打 patches-xnu/ 里的三个补丁：
 #   warsaw-audio-camera-drivers  音频功放 + 摄像头驱动 + camsensor 配置
 #   warsaw-cam-power             摄像头供电轨修正（ldom6 AVDD / ldob9 VAF）
 #   warsaw-display-attributes    MiniIOMobileFramebuffer DisplayAttributes
@@ -17,6 +18,9 @@ name: build-kernel-macos
 #   - artifact `xnu-12377-kernel`（mach.development.bcm2837）→ 喂给 build-uefi 的 kernel_run_id
 #   - kernel-artifact 分支：kernel-warsaw-drivers-v3.bin + .sha256（永久保存的同一份二进制）
 on:
+  push:
+    paths:
+      - 'ci/kernel-trigger.txt'
   workflow_dispatch:
 
 permissions:
@@ -30,7 +34,7 @@ concurrency:
 
 env:
   HOMEBREW_NO_AUTO_UPDATE: 1
-  UPSTREAM_COMMIT: e39199a5dfb9c5777d8d75b21d2375db83d5c065
+  UPSTREAM_COMMIT: 197af4605613f4d56214af1f6dcccd916d7a65f4
   XNU_SRC: xk/xnu-src/xnu-12377.121.6
   KERNEL: xk/xnu-src/xnu-12377.121.6/BUILD/obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837
 
@@ -126,4 +130,4 @@ jobs:
           rm -rf publish
           git clone --depth 1 --branch kernel-artifact "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git" publish || { mkdir publish; cd publish; git init; git checkout -b kernel-artifact; git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git"; cd ..; }
           cp "$KERNEL" publish/kernel-warsaw-drivers-v3.bin
-          (cd publish && shasum -a 256 kernel-warsaw-drivers-v3.bin | tee kernel-warsaw-drivers-v3.sha256 && git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com" && git add kernel-warsaw-drivers-v3.bin kernel-warsaw-drivers-v3.sha256 && git commit -m "publish warsaw drivers + DisplayAttributes kernel (v8)" && git push origin kernel-artifact)
+          (cd publish && shasum -a 256 kernel-warsaw-drivers-v3.bin | tee kernel-warsaw-drivers-v3.sha256 && git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com" && git add kernel-warsaw-drivers-v3.bin kernel-warsaw-drivers-v3.sha256 && git commit -m "publish warsaw drivers + DisplayAttributes kernel (v9, k90-port 197af460)" && git push origin kernel-artifact)
