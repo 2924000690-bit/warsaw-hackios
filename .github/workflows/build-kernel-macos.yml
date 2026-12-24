@@ -1,6 +1,7 @@
 name: build-kernel-macos
 
-# retrigger #5: 2026-12-23 (GitHub macos-26 托管 runner 容量不足，前 5 次排队 15 分钟未分到被自动取消；已加 kernel-build-retry 自动重跑)
+# retrigger #6: 2026-12-24（attempt 2 终于分到 macos-26 runner，但第 5 步 3 秒就失败——macOS 是 BSD sed，
+# `sed -i 's/.../' file` 写法在 macOS 上直接报错；改成 perl -pi 并补诊断输出/失败日志转储）
 # 保留 schedule 每 30 分钟自动重试（cron 7,37 UTC）；成功后可以删掉 schedule 和 kernel-build-retry。
 # REDMI K90 Ultra（warsaw, SM8750）的 XNU 12377 内核（带 warsaw 驱动补丁，即 "kernel v8"）。
 # 内核构建与设备无关（MACHINE=BCM2837 写死），设备差异留到运行时（DTB + cmdline）。
@@ -70,18 +71,25 @@ jobs:
 
       - name: Clone pinned kernel and apply warsaw patches
         run: |
+          set -euo pipefail
+          echo "== clone k90-port (shallow)"
           git clone --depth 1 -b k90-port https://github.com/iola1999/hackios-xnu-kernel.git xk
+          echo "== fetch pinned commit $UPSTREAM_COMMIT"
           git -C xk fetch --depth 1 origin "$UPSTREAM_COMMIT"
           git -C xk checkout FETCH_HEAD
+          git -C xk log --oneline -1
+          python3 --version
           for name in warsaw-audio-camera-drivers warsaw-cam-power warsaw-display-attributes; do
             python3 -c "import base64,gzip,pathlib,sys; pathlib.Path('/tmp/'+sys.argv[1]+'.patch').write_bytes(gzip.decompress(base64.b64decode(pathlib.Path('patches-xnu/'+sys.argv[1]+'.patch.gz.b64').read_bytes())))" "$name"
             git -C xk apply "/tmp/$name.patch"
             echo "applied patches-xnu/$name.patch"
           done
-          # 用 sed 而不是 heredoc：YAML 块标量会保留行首缩进，python3 - <<'PY' 读到的是
-          # 带缩进的源码，会直接 IndentationError。
-          sed -i 's/-DLX_POOL_MB=80u -DLX_RINGS_MB=48u -DLX_ALIGN_NATURAL/-DLX_POOL_MB=80u -DLX_RINGS_MB=36u -DLX_ALIGN_NATURAL/' xk/tools/mk-ath12k.sh
+          # macOS 是 BSD sed：`sed -i 's/.../' file` 会把表达式当备份后缀直接报错（上一轮第 5 步 3 秒挂就是这个）。
+          # 用 perl -pi 跨平台改写，改完再 grep 校验真改到了。
+          perl -pi -e 's/-DLX_POOL_MB=80u -DLX_RINGS_MB=48u -DLX_ALIGN_NATURAL/-DLX_POOL_MB=80u -DLX_RINGS_MB=36u -DLX_ALIGN_NATURAL/' xk/tools/mk-ath12k.sh
           grep -n 'LX_RINGS_MB' xk/tools/mk-ath12k.sh
+          grep -q 'LX_RINGS_MB=36u' xk/tools/mk-ath12k.sh
+          echo "== step 5 ok"
 
       # 依赖（iPhoneOS SDK 软链 + usr/local 覆盖层）→ 导头 → 两个静态库 → 完整构建。
       # 顺序不能乱：build-macos.sh exporthdrs installhdrs 必须先跑，deps-macos.sh --stage2
