@@ -47,6 +47,10 @@ jobs:
           repo="${{ github.repository }}"
           run_id=${{ github.event.workflow_run.id }}
           job_id=$(gh api "repos/$repo/actions/runs/$run_id/jobs?per_page=100" --jq '[.jobs[] | select(.conclusion == "failure")][0].id')
+          if [ -z "$job_id" ] || [ "$job_id" = "null" ]; then
+            echo "no failed job in run $run_id (e.g. cancelled while queued) — nothing to dump"
+            exit 0
+          fi
           echo "failed job id: $job_id"
           gh api "repos/$repo/actions/jobs/$job_id/logs" > job.log
           wc -c job.log
