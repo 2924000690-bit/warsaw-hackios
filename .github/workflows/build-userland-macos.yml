@@ -4,8 +4,12 @@ name: build-userland-macos
 # Debian 上没有 iPhoneOS 26 SDK，所以把它们放到 macOS runner 上编译，只回传 obj/（几十 MB）；
 # 镜像打包（mkapfs）仍在本地做——root.apfs 的 launchd 任务清单要读本机的 iOS rootfs。
 #
-# 与 build-kernel-macos 一样只留手动触发。runner/Xcode 也保持一致（macos-26 + Xcode 26.5）。
+# 2026-12-24：同时构建最新 Mesa AIR 库 libannibaleair.dylib（上游 e85f5054 图形修复需要）。
+# 与 build-kernel-macos 一样只留手动/trigger 文件触发。runner/Xcode 也保持一致（macos-26 + Xcode 26.5）。
 on:
+  push:
+    paths:
+      - 'ci/userland-trigger.txt'
   workflow_dispatch:
 
 permissions:
@@ -21,7 +25,7 @@ env:
 jobs:
   build:
     runs-on: macos-26
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
 
@@ -39,6 +43,9 @@ jobs:
         run: |
           git clone --depth 1 -b k90-port https://github.com/iola1999/hackios-xnu-userland.git hackios-xnu-userland
           git clone --depth 1 -b k90-port https://github.com/iola1999/hackios-xnu-kernel.git hackios-xnu-kernel
+          git clone --depth 1 -b main-k90next https://github.com/AnnibaleK90-RunIOS/hackios-redmi-k90-annibale.git k90next
+          mkdir -p tools
+          cp -R k90next/tools/k90auto tools/k90auto
           echo "USERLAND_SHA=$(git -C hackios-xnu-userland rev-parse HEAD)" >> "$GITHUB_ENV"
           echo "KERNEL_SHA=$(git -C hackios-xnu-kernel rev-parse HEAD)" >> "$GITHUB_ENV"
 
@@ -67,6 +74,46 @@ jobs:
             case "$archs" in *arm64e*) ;; *) echo "not arm64e: $f"; exit 1;; esac
           done
 
+      # 在 macOS runner 上重建 Mesa 26.2.5 源码树（相当于容器里的 PREPARE=1），再编 AIR 图形库。
+      - name: Prepare Mesa 26.2.5 and build libannibaleair.dylib
+        run: |
+          set -euo pipefail
+          brew install ninja bison gpatch flex
+          mkdir -p hackios-xnu-kernel/xnu-deps/build/mesa
+          cd hackios-xnu-kernel/xnu-deps/build/mesa
+          curl -sL --fail -o mesa-26.2.5.tar.xz https://archive.mesa3d.org/mesa-26.2.5.tar.xz
+          echo "794b3d1729075dae7ebd47c7283b7ca0cdb5dec668f7f11cc0a5d82f6138a0a5  mesa-26.2.5.tar.xz" | shasum -a 256 -c -
+          tar xJf mesa-26.2.5.tar.xz
+          ROOT="$GITHUB_WORKSPACE/hackios-xnu-userland"
+          for p in "$ROOT"/tools/mesa/*.patch "$ROOT"/tools/mesa/rebase-26/*.patch; do
+            gpatch -s --fuzz=0 --batch --no-backup-if-mismatch -d mesa-26.2.5 -p1 < "$p"
+          done
+          test -z "$(find mesa-26.2.5 -name '*.rej' -print -quit)"
+          rm -rf mesa-26.2.5/src/annibale-drm mesa-26.2.5/src/compiler/air
+          cp -r "$ROOT/tools/mesa/annibale-drm" mesa-26.2.5/src/annibale-drm
+          cp -r "$ROOT/tools/mesa/air" mesa-26.2.5/src/compiler/air
+          ROOT="$ROOT" python3 - <<'PY'
+          import glob, hashlib, os, pathlib
+          root = pathlib.Path(os.environ["ROOT"])
+          files = sorted(map(pathlib.Path, glob.glob(str(root / "tools/mesa/*.patch"))))
+          files += sorted(map(pathlib.Path, glob.glob(str(root / "tools/mesa/rebase-26/*.patch"))))
+          h = hashlib.sha256(b"".join(p.read_bytes() for p in files)).hexdigest()
+          pathlib.Path("mesa-26.2.5/.annibale-patches").write_text(h + "\n")
+          print("patches", h)
+          PY
+          cd "$GITHUB_WORKSPACE"
+          python3 -m venv /tmp/mesa-rebase/venv
+          /tmp/mesa-rebase/venv/bin/pip -q install --upgrade pip
+          /tmp/mesa-rebase/venv/bin/pip -q install meson==1.12.1 mako==1.4.3 PyYAML==6.0.3 packaging==26.0
+          export AIR_VENV=/tmp/mesa-rebase/venv/bin
+          export AIR_BISON="$(brew --prefix bison)/bin"
+          export PATH="$(brew --prefix bison)/bin:$(brew --prefix flex)/bin:$(brew --prefix ninja)/bin:/tmp/mesa-rebase/venv/bin:$PATH"
+          python3 tools/k90auto/setup-mesa-arm64e.py
+          python3 tools/k90auto/build-air.py
+          cp hackios-xnu-kernel/out/ios26-resume/bbmetal-device/libannibaleair.dylib "$GITHUB_WORKSPACE/libannibaleair.dylib"
+          ls -l "$GITHUB_WORKSPACE/libannibaleair.dylib"
+          shasum -a 256 "$GITHUB_WORKSPACE/libannibaleair.dylib"
+
       # obj/ 只回传产物，不带 .deps（依赖记录是构建机的绝对路径，本地也用不上）
       - name: Pack the build products
         run: |
@@ -79,6 +126,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: userland-obj
-          path: userland-obj.tgz
+          path: |
+            userland-obj.tgz
+            libannibaleair.dylib
           compression-level: 0
           if-no-files-found: error
