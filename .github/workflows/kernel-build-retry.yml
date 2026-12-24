@@ -1,8 +1,10 @@
 name: kernel-build-retry
 
-# 当 build-kernel-macos 因为 GitHub macos-26 托管 runner 容量不足（排队 15 分钟未分到机器）
-# 被自动取消（job conclusion=cancelled 且 steps=0）时，自动重跑该 run，免去手动反复推 commit。
-# 一旦 build-kernel-macos 成功跑完（有 steps）就不会再重跑。成功后可以删掉这个 workflow。
+# 两个职责（都由 build-kernel-macos 的 workflow_run 事件触发）：
+# 1) rerun-if-no-runner：排队 15 分钟没分到 runner 被取消（job conclusion=cancelled 且 steps=0）→ 自动 rerun。
+# 2) dump-failed-log：构建在 runner 上真跑但失败了 → 把失败 job 的日志截尾推到 ci-logs 分支，
+#    匿名可读：https://raw.githubusercontent.com/2924000690-bit/warsaw-hackios/ci-logs/run-<run_id>-job-<job_id>.txt
+# 成功后可以删掉这个 workflow。
 on:
   workflow_run:
     workflows: ["build-kernel-macos"]
@@ -10,6 +12,7 @@ on:
 
 permissions:
   actions: write
+  contents: write
 
 jobs:
   rerun-if-no-runner:
@@ -31,3 +34,31 @@ jobs:
           else
             echo "job actually ran (or failed inside build) — not rerunning"
           fi
+
+  dump-failed-log:
+    runs-on: ubuntu-latest
+    if: github.event.workflow_run.conclusion == 'failure'
+    steps:
+      - name: Publish the failed job log to the ci-logs branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          repo="${{ github.repository }}"
+          run_id=${{ github.event.workflow_run.id }}
+          job_id=$(gh api "repos/$repo/actions/runs/$run_id/jobs?per_page=100" --jq '[.jobs[] | select(.conclusion == "failure")][0].id')
+          echo "failed job id: $job_id"
+          gh api "repos/$repo/actions/jobs/$job_id/logs" > job.log
+          wc -c job.log
+          tail -c 160000 job.log > tail.log
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git clone --depth 1 --branch ci-logs "https://x-access-token:${GH_TOKEN}@github.com/${repo}.git" out; then
+            mkdir out
+            git -C out init -b ci-logs
+            git -C out remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${repo}.git"
+          fi
+          cp tail.log "out/run-${run_id}-job-${job_id}.txt"
+          git -C out add .
+          git -C out commit -m "ci log: run ${run_id} job ${job_id}" || true
+          git -C out push origin ci-logs
