@@ -1,0 +1,23 @@
+name: cancel-old-userland-run
+
+# 一次性清理：取消还占着 macos-26 队列的旧用户态 run，释放 concurrency 给 macos-15 的新 run。
+on:
+  push:
+    paths:
+      - 'ci/cancel-old.txt'
+
+permissions:
+  actions: write
+
+jobs:
+  cancel:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cancel superseded macos-26 userland run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          hero="repos/${{ github.repository }}/actions/runs/51781215529"
+          gh api -X POST "$hero/cancel" || true
+          sleep 5
+          gh api "$hero" --jq '"old run: \(.status)/\(.conclusion)"'
