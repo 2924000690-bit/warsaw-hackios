@@ -1,0 +1,33 @@
+name: userland-build-retry
+
+# 与 kernel-build-retry 同样的思路：build-userland-macos 排队 15 分钟
+# 还没分到 macos-26 runner 就被 GitHub 取消（steps=0），自动 rerun，避免每次手动重推。
+on: 
+  workflow_run:
+    workflows: ["build-userland-macos"]
+    types: [completed]
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  rerun-if-no-runner:
+    runs-on: ubuntu-latest
+    if: github.event.workflow_run.conclusion == 'cancelled' || github.event.workflow_run.conclusion == 'failure'
+    steps:
+      - name: Rerun only when no step ever ran (no runner acquired)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          run_id=${{ github.event.workflow_run.id }}
+          gh api "repos/${{ github.repository }}/actions/runs/$run_id/jobs?per_page=100" \
+            --jq '.jobs[] | "\(.name)\t\(.conclusion)\t\(.steps|length)"'
+          if gh api "repos/${{ github.repository }}/actions/runs/$run_id/jobs?per_page=100" \
+              --jq '[.jobs[] | select(.conclusion == "cancelled" and (.steps|length) == 0)] | length' | grep -qv '^0$'; then
+            echo "no runner was acquired — rerun $run_id"
+            gh api -X POST "repos/${{ github.repository }}/actions/runs/$run_id/rerun"
+          else
+            echo "job actually ran (or failed inside build) — not rerunning"
+          fi
