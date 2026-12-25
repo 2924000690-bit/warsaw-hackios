@@ -15,7 +15,7 @@ permissions:
 jobs:
   rerun-if-no-runner:
     runs-on: ubuntu-latest
-    if: github.event.workflow_run.conclusion == 'cancelled' || github.event.workflow_run.conclusion == 'failure'
+    if: github.event.workflow_run.id != 51781215529 && (github.event.workflow_run.conclusion == 'cancelled' || github.event.workflow_run.conclusion == 'failure')
     steps:
       - name: Rerun only when no step ever ran (no runner acquired)
         env:
@@ -35,7 +35,7 @@ jobs:
 
   dump-failed-log:
     runs-on: ubuntu-latest
-    if: github.event.workflow_run.conclusion == 'failure'
+    if: github.event.workflow_run.id != 51781215529 && github.event.workflow_run.conclusion == 'failure'
     steps:
       - name: Publish the failed job log to the ci-logs branch
         env:
