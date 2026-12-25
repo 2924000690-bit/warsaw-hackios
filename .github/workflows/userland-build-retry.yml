@@ -1,7 +1,8 @@
 name: userland-build-retry
 
-# 与 kernel-build-retry 同样的思路：build-userland-macos 排队 15 分钟
-# 还没分到 macos-26 runner 就被 GitHub 取消（steps=0），自动 rerun，避免每次手动重推。
+# build-userland-macos 的配套工作流：
+# 1) 排队 15 分钟没分到 runner 被取消（steps=0）→ 自动 rerun。
+# 2) 构建真的跑失败 → 把失败 job 的日志截尾推到 ci-logs 分支。
 on: 
   workflow_run:
     workflows: ["build-userland-macos"]
@@ -9,7 +10,7 @@ on:
 
 permissions:
   actions: write
-  contents: read
+  contents: write
 
 jobs:
   rerun-if-no-runner:
@@ -31,3 +32,35 @@ jobs:
           else
             echo "job actually ran (or failed inside build) — not rerunning"
           fi
+
+  dump-failed-log:
+    runs-on: ubuntu-latest
+    if: github.event.workflow_run.conclusion == 'failure'
+    steps:
+      - name: Publish the failed job log to the ci-logs branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          repo="${{ github.repository }}"
+          run_id=${{ github.event.workflow_run.id }}
+          job_id=$(gh api "repos/$repo/actions/runs/$run_id/jobs?per_page=100" --jq '[.jobs[] | select(.conclusion == "failure")][0].id')
+          if [ -z "$job_id" ] || [ "$job_id" = "null" ]; then
+            echo "no failed job in run $run_id — nothing to dump"
+            exit 0
+          fi
+          echo "failed job id: $job_id"
+          gh api "repos/$repo/actions/jobs/$job_id/logs" > job.log
+          wc -c job.log
+          tail -c 160000 job.log > tail.log
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git clone --depth 1 --branch ci-logs "https://x-access-token:${GH_TOKEN}@github.com/${repo}.git" out; then
+            mkdir out
+            git -C out init -b ci-logs
+            git -C out remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${repo}.git"
+          fi
+          cp tail.log "out/run-${run_id}-job-${job_id}.txt"
+          git -C out add .
+          git -C out commit -m "ci log: run ${run_id} job ${job_id}" || true
+          git -C out push origin ci-logs
