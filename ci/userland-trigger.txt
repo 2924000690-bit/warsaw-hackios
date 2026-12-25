@@ -1,1 +1,1 @@
-2026-12-25 19:45 retry userland after adding auto-retry workflow
+2026-12-25 19:56 retry userland with failure log dump enabled
