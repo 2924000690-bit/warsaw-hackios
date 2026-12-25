@@ -5,7 +5,7 @@ name: build-userland-macos
 # 镜像打包（mkapfs）仍在本地做——root.apfs 的 launchd 任务清单要读本机的 iOS rootfs。
 #
 # 2026-12-24：同时构建最新 Mesa AIR 库 libannibaleair.dylib（上游 e85f5054 图形修复需要）。
-# 与 build-kernel-macos 一样只留手动/trigger 文件触发。runner/Xcode 也保持一致（macos-26 + Xcode 26.5）。
+# 与 build-kernel-macos 一样只留手动/trigger 文件触发。用户态改用 macos-15（arm64）+ Xcode 26.3（iOS 26.2 SDK），避开 macos-26 的 runner 容量队列；内核仍用 macos-26。
 on:
   push:
     paths:
@@ -24,15 +24,15 @@ env:
 
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
 
-      - name: Select Xcode 26.5
+      - name: Select Xcode 26.3
         run: |
           ls -d /Applications/Xcode*.app
-          sudo xcode-select -s /Applications/Xcode_26.5.app
+          sudo xcode-select -s /Applications/Xcode_26.3.app
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-path
           xcrun --sdk iphoneos --show-sdk-version
@@ -79,7 +79,7 @@ jobs:
           set -e
           xcrun --sdk iphoneos clang -arch arm64e -miphoneos-version-min=26.0 -O1 -fobjc-arc \
             -dynamiclib -install_name /annibale/lib/libannibale-wakefix.dylib \
-            -framework Foundation -lobjc \
+            -framework Foundation -undefined dynamic_lookup \
             -o libannibale-wakefix.dylib patches/wakefix/AnnibaleWakeFix.m
           codesign --force --sign - libannibale-wakefix.dylib
           lipo -archs libannibale-wakefix.dylib
