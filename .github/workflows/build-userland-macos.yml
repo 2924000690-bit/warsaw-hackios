@@ -77,13 +77,14 @@ jobs:
       - name: Compile wakefix dylib
         run: |
           set -e
+          out="$GITHUB_WORKSPACE/libannibale-wakefix.dylib"
           xcrun --sdk iphoneos clang -arch arm64e -miphoneos-version-min=26.0 -O1 -fobjc-arc \
             -dynamiclib -install_name /annibale/lib/libannibale-wakefix.dylib \
             -framework Foundation -undefined dynamic_lookup \
-            -o libannibale-wakefix.dylib patches/wakefix/AnnibaleWakeFix.m
-          codesign --force --sign - libannibale-wakefix.dylib
-          lipo -archs libannibale-wakefix.dylib
-          cp libannibale-wakefix.dylib "$GITHUB_WORKSPACE/libannibale-wakefix.dylib"
+            -o "$out" patches/wakefix/AnnibaleWakeFix.m
+          codesign --force --sign - "$out"
+          lipo -archs "$out"
+          ls -l "$out"
 
       # 在 macOS runner 上重建 Mesa 26.2.5 源码树（相当于容器里的 PREPARE=1），再编 AIR 图形库。
       - name: Prepare Mesa 26.2.5 and build libannibaleair.dylib
