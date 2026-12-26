@@ -1,2 +1,3 @@
 2026-12-25 20:33 try macos-15 + Xcode 26.3 userland build
 2026-12-26 10:48 retry userland build after wakefix output fix
+2026-12-26 12:20 build userland and publish release

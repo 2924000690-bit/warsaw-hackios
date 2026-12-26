@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: build-userland-macos
@@ -145,3 +145,22 @@ jobs:
             libannibale-wakefix.dylib
           compression-level: 0
           if-no-files-found: error
+
+      - name: Publish build products to GitHub Release
+        if: success()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: userland-ci-${{ github.run_number }}
+          name: warsaw userland CI ${{ github.run_number }}
+          body: |
+            Automated userland build from commit `${{ github.sha }}`.
+            - userland upstream: `${{ env.USERLAND_SHA }}`
+            - kernel upstream: `${{ env.KERNEL_SHA }}`
+            - run: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          files: |
+            userland-obj.tgz
+            libannibaleair.dylib
+            libannibale-wakefix.dylib
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
