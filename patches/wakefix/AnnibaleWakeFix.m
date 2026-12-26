@@ -1,22 +1,29 @@
-#import <Foundation/Foundation.h>
-#import <objc/runtime.h>
+/* SpringBoard wake-button crash workaround.
+   Injected into SpringBoard: disable SBWakeLogger's wakeDidBegin endpoints, which
+   call CFNumberGetValue on a nil CFNumber and segfault when waking the screen.
+   Uses only the ObjC runtime (no Foundation bind-time dependency); the no-op block
+   takes void * arguments so ARC never tries to retain scalar method arguments. */
 
-// SpringBoard wake-button crash workaround:
-// -[SBWakeLogger _lock_wakeDidBegin:] calls CFNumberGetValue on a nil CFNumber and
-// segfaults when waking the screen. Disable the wake logger entry points.
+extern void *dlopen(const char *path, int mode);
+extern id objc_getClass(const char *name);
+extern void *sel_registerName(const char *name);
+extern void *class_getInstanceMethod(id cls, void *sel);
+extern void *imp_implementationWithBlock(id block);
+extern void *method_setImplementation(void *m, void *imp);
+
 __attribute__((constructor))
 static void annibale_wakefix_init(void) {
-    Class cls = NSClassFromString(@"SBWakeLogger");
+    dlopen("/System/Library/PrivateFrameworks/SpringBoardFoundation.framework/SpringBoardFoundation", 0x2);
+    id cls = objc_getClass("SBWakeLogger");
     if (!cls) {
-        NSLog(@"[wakefix] SBWakeLogger class not found");
         return;
     }
-    for (NSString *name in @[@"wakeDidBegin:", @"_lock_wakeDidBegin:"]) {
-        Method m = class_getInstanceMethod(cls, NSSelectorFromString(name));
+    const char *names[] = {"wakeDidBegin:", "_lock_wakeDidBegin:"};
+    for (int i = 0; i < 2; i++) {
+        void *m = class_getInstanceMethod(cls, sel_registerName(names[i]));
         if (m) {
-            IMP noop = imp_implementationWithBlock(^(id self, id arg) {});
-            method_setImplementation(m, noop);
-            NSLog(@"[wakefix] replaced -[SBWakeLogger %@]", name);
+            void (^block)(void *, void *) = ^(void *self, void *arg) { (void)self; (void)arg; };
+            method_setImplementation(m, imp_implementationWithBlock(block));
         }
     }
 }
