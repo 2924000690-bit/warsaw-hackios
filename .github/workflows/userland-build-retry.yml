@@ -41,7 +41,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          set -e
+          set -euxo pipefail
           repo="${{ github.repository }}"
           run_id=${{ github.event.workflow_run.id }}
           job_id=$(gh api "repos/$repo/actions/runs/$run_id/jobs?per_page=100" --jq '[.jobs[] | select(.conclusion == "failure")][0].id')
@@ -50,17 +50,19 @@ jobs:
             exit 0
           fi
           echo "failed job id: $job_id"
-          gh api "repos/$repo/actions/jobs/$job_id/logs" > job.log
+          gh api --include "repos/$repo/actions/jobs/$job_id/logs" > job.log || true
           wc -c job.log
           tail -c 160000 job.log > tail.log
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if ! git clone --depth 1 --branch ci-logs "https://x-access-token:${GH_TOKEN}@github.com/${repo}.git" out; then
-            mkdir out
-            git -C out init -b ci-logs
-            git -C out remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${repo}.git"
+          rm -rf out
+          mkdir out
+          git -C out init -b ci-logs
+          git -C out remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${repo}.git"
+          if git -C out fetch --depth 1 origin ci-logs; then
+            git -C out reset --hard FETCH_HEAD
           fi
           cp tail.log "out/run-${run_id}-job-${job_id}.txt"
           git -C out add .
           git -C out commit -m "ci log: run ${run_id} job ${job_id}" || true
-          git -C out push origin ci-logs
+          git -C out push origin HEAD:ci-logs
