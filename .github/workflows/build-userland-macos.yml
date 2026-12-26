@@ -78,9 +78,10 @@ jobs:
         run: |
           set -e
           out="$GITHUB_WORKSPACE/libannibale-wakefix.dylib"
-          xcrun --sdk iphoneos clang -arch arm64e -miphoneos-version-min=26.0 -O1 -fobjc-arc \
+          # No ARC/Foundation: only ObjC runtime; block takes void* so scalar args are never retained.
+          xcrun --sdk iphoneos clang -arch arm64e -miphoneos-version-min=26.0 -O1 -fno-objc-arc \
             -dynamiclib -install_name /annibale/lib/libannibale-wakefix.dylib \
-            -framework Foundation -undefined dynamic_lookup \
+            -undefined dynamic_lookup \
             -o "$out" patches/wakefix/AnnibaleWakeFix.m
           codesign --force --sign - "$out"
           lipo -archs "$out"
